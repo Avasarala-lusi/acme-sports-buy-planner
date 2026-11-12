@@ -89,6 +89,8 @@ def hold_customer(planner: Planner, run_id: str, customer_id: str) -> dict:
     prs = planner.prs
     rows, sizes = [], []
     for lot in lots.itertuples():
+        if not lot.pr_ids:
+            continue  # A saved hold can leave an empty lot in the plan.
         ids = lot.pr_ids.split(",")
         held_ids=[p for p in ids if planner.rows[p]["customer_id"]==customer_id]
         if not held_ids:

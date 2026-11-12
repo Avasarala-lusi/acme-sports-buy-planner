@@ -57,6 +57,28 @@ def test_requisition_lists(client):
     assert client.get(f"/runs/{RUN}/requisitions?status=bad").status_code == 422
 
 
+def test_hold_preview_handles_fully_held_lots(client):
+    run, customer = "MRP-WK002", "CUST-0014"
+    holds = f"/overrides/{run}/holds"
+    scenario = {"type": "hold_customer", "run_id": run, "customer_id": customer}
+    before = client.post("/scenario", json=scenario)
+    assert before.status_code == 200 and before.json()["lots_affected"] > 0
+
+    try:
+        applied = client.post(holds, json={"customer_id": customer})
+        assert applied.status_code == 200 and customer in applied.json()["held_customers"]
+        plan = client.get(f"/plan/{run}")
+        assert plan.status_code == 200
+        assert any(not lot["pr_ids"] and lot["consolidated_qty"] == 0 for lot in plan.json()["lots"])
+
+        after = client.post("/scenario", json=scenario)
+        assert after.status_code == 200 and after.json()["lots_affected"] == 0
+    finally:
+        released = client.delete(f"{holds}/{customer}")
+    assert released.status_code == 200 and customer not in released.json()["held_customers"]
+    assert client.post("/scenario", json=scenario).json() == before.json()
+
+
 def test_overdue_pr_remains_in_current_review_rows(client):
     pr_id = "PR-4EE6B9E79A"
     for run in ("MRP-WK019", "MRP-WK020", "MRP-WK022"):

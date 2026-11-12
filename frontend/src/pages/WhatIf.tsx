@@ -60,12 +60,12 @@ function HoldScenario({ runId, draft }: { runId: string; draft: boolean }) {
     if (customers.data?.length && !customers.data.some((c) => c.customer_id === customer)) setCustomer(customers.data[0].customer_id);
   }, [customers.data, customer]);
 
+  const held = overrides.data?.held_customers.includes(customer) ?? false;
   const result = useQuery({
     queryKey: ["hold", runId, customer],
     queryFn: () => api.holdScenario(runId, customer),
-    enabled: !!customer,
+    enabled: !!customer && overrides.isSuccess && !held,
   });
-  const held = overrides.data?.held_customers.includes(customer) ?? false;
   const apply = useMutation({
     mutationFn: () => (held ? api.releaseHold(runId, customer) : api.hold(runId, customer)),
     onSuccess: () => {
@@ -88,13 +88,18 @@ function HoldScenario({ runId, draft }: { runId: string; draft: boolean }) {
           Removes this customer's units from every lot this week and shows the sales value at risk. A lot that falls below MOQ
           gets a fix from other customers' future demand only, and the plan is re-checked after the fix.
         </p>
-        <Button variant={held ? "danger" : "primary"} className="w-full" disabled={draft || !customer || apply.isPending} onClick={() => apply.mutate()}>
+        <Button variant={held ? "danger" : "primary"} className="w-full" disabled={draft || !customer || !overrides.isSuccess || apply.isPending} onClick={() => apply.mutate()}>
           {held ? "Release hold" : "Apply hold to plan"}
         </Button>
-        {held && <Badge tone="manual">Hold applied to the plan</Badge>}
+        {apply.error && <ErrorBox error={apply.error} />}
       </>
     }>
-      {result.isLoading ? <Loading /> : result.error ? <ErrorBox error={result.error} /> : r && (
+      {overrides.isLoading ? <Loading /> : overrides.error ? <ErrorBox error={overrides.error} /> : held ? (
+        <Card className="p-4">
+          <Badge tone="manual">Hold applied to the plan</Badge>
+          <p className="mt-2 text-sm text-muted">This customer’s demand is held for this buying window. Open Buy plan to see the updated plan.</p>
+        </Card>
+      ) : result.isLoading ? <Loading /> : result.error ? <ErrorBox error={result.error} /> : r && (
         <>
           <div className="grid grid-cols-3 gap-3">
             <Stat label="Lots affected" value={r.lots_affected} />
