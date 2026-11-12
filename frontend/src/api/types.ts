@@ -466,9 +466,11 @@ export interface NetworkPlans {
 type DrillKey = "rules" | "rules_disrupted" | "optimiser" | "optimiser_disrupted";
 export interface DrillResult {
   factory: string; start: string; end: string; weight: number; weeks_closed: number;
+  business_days_closed: number; weeks_affected: number;
   affected_lots: number; affected_units: number;
   plans: Record<DrillKey, PlanKpis>;
   by_factory: Record<DrillKey, FactoryMix[]>;
+  validation: Record<DrillKey, { passed: boolean; rule_violations: number; solver_fallbacks: number }>;
 }
 export type Severity = "error" | "warning" | "info";
 export interface HealthFlag {

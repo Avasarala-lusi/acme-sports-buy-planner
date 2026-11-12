@@ -6,6 +6,7 @@ If frontend/dist exists (npm run build), the web app is also served at /ui.
 import io
 import json
 import threading
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
@@ -170,7 +171,7 @@ def data_issues():
 def features():
     cfg = automatic_planner().cfg.get("features", {})
     experimental = cfg.get("experimental", False)
-    return {"forecast": True, "risk": cfg.get("risk", False), "optimizer": cfg.get("optimizer", False), "drill": experimental,
+    return {"forecast": True, "risk": cfg.get("risk", False), "optimizer": cfg.get("optimizer", False), "drill": cfg.get("drill", False),
             "benchmark": cfg.get("benchmark", False), "ask": False, "data_health": experimental}
 
 
@@ -558,31 +559,29 @@ def network_plans():
         return _network_results()
 
 
-@lru_cache
-def _network_model():
-    from engine.optimizer import Network
-    return Network(automatic_planner())
-
-
 class Drill(BaseModel):
     factory: str
-    start: str
-    end: str
-    weight: float = 0.5
+    start: date
+    end: date
+    weight: float = 0.25
+
+
+_drill_lock = threading.Lock()
 
 
 @lru_cache(maxsize=16)
-def _drill(factory: str, start: str, end: str, weight: float):
-    with _network_lock:
-        return _json(drill.run_drill(automatic_planner(), factory, start, end, weight, _network_model()))
+def _drill(factory: str, start: date, end: date, weight: float):
+    return _json(drill.run_drill(automatic_planner(), factory, start, end, weight))
 
 
 @app.post("/drill")
 def drill_view(d: Drill):
-    """Close a factory for a period; compare the rule engine's and the optimiser's response (about a minute)."""
-    _require_experimental()
+    """Compare normal and disrupted rolling plans over the supplied history."""
+    if not features()["drill"]:
+        raise HTTPException(409, "Disruption drill is disabled")
     try:
-        return _drill(d.factory, d.start, d.end, round(min(max(d.weight, 0.0), 1.0), 2))
+        with _drill_lock:
+            return _drill(d.factory, d.start, d.end, d.weight)
     except ValueError as e:
         raise HTTPException(400, str(e))
 

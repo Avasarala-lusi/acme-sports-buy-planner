@@ -31,9 +31,10 @@ capacity checks come before cost versus planned on-time service. They compare th
 with earlier-period setting selection and separately reported later results. They do not change saved purchases.
 See [optimizer/benchmark release details](docs/optimizer_benchmark_release.md).
 
-Simulated on-time risk, disruption drill and extra data-health extensions remain disabled
-(`features.experimental: false`). Cost/service and benchmark have independent feature flags, so enabling them
-does not expose these prototypes. See [core release contract](docs/core_forecast_release.md).
+Under **Optimise**, **On-time risk** estimates delivery risk for purchases in the automatic plan using
+assumed lead-time variation. **Disruption drill** compares the rule engine and rolling optimizer with and
+without a factory closure. Each closed weekday removes one fifth of the affected week's capacity. A new
+drill replays the supplied history and can take several minutes. Data-health extensions remain disabled.
 
 ## Run it
 Validated with Python 3.12; use Python 3.12 and Node.js 18+ for the documented setup.

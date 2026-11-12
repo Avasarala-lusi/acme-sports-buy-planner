@@ -168,8 +168,8 @@ def test_impact_endpoint(client):
 
 def test_extension_endpoints(client):
     f = client.get("/features").json()
-    assert not any(f[k] for k in ["drill", "data_health", "ask"])
-    assert f["optimizer"] and f["benchmark"]
+    assert not any(f[k] for k in ["data_health", "ask"])
+    assert f["optimizer"] and f["benchmark"] and f["risk"] and f["drill"]
     assert f["forecast"]
     for path in ["/data-health"]:
         assert client.get(path).status_code == 409
@@ -193,3 +193,27 @@ def test_released_risk_reports_automatic_purchases(client):
     assert sum(band["units"] for band in result["bands"]) == result["units"]
     assert client.get("/risk?run_id=MRP-WK021").json()["lots"] == 0
     assert client.get("/risk?run_id=unknown").status_code == 404
+
+
+def test_released_drill_endpoint(client, monkeypatch):
+    from api import main
+    from tests.test_client_clarifications import small_planner
+
+    sample = small_planner(capacity=850)
+    monkeypatch.setitem(sample.cfg["features"], "drill", True)
+    monkeypatch.setattr(main, "automatic_planner", lambda: sample)
+    payload = {"factory": "F", "start": "2026-01-14", "end": "2026-01-16"}
+    try:
+        r = client.post("/drill", json=payload)
+        assert r.status_code == 200
+        result = r.json()
+        assert result["weight"] == 0.25 and result["business_days_closed"] == 3
+        assert all(v["passed"] for v in result["validation"].values())
+        assert result["plans"]["optimiser_disrupted"]["units_bought"] == 0
+        assert client.post("/drill", json={**payload, "end": "2026-01-01"}).status_code == 400
+        assert client.post("/drill", json={**payload, "start": "invalid"}).status_code == 422
+        assert client.post("/drill", json={**payload, "weight": 2}).status_code == 400
+        monkeypatch.setitem(sample.cfg["features"], "drill", False)
+        assert client.post("/drill", json=payload).status_code == 409
+    finally:
+        main._drill.cache_clear()

@@ -279,10 +279,9 @@ reach production about three months later. The forecast estimates that unseen de
 **On-time probability (`engine/risk.py`, On-time risk page).** Planned lead times are what the requisition (or the
 factory midpoint) quotes. The realised lead time is the plan plus a delay drawn from a triangular distribution sized by
 the factory's published min-max range: up to 25% of the range early, up to 50% late, for manufacturing and for transit
-(`risk` in the config, an assumption to confirm). One delay is drawn per lot. The chance a requisition arrives on time
-is the factory's delay distribution evaluated at its planned slack (RDD minus planned arrival). On the current plan,
-75% of bought units are planned on time but 59% are expected on time: most lots are planned to arrive on, or a day or
-two before, their requested date, with no buffer.
+(`risk` in the config). A lot shares the same delay distribution across its requests. The page reports the
+expected share of units arriving by their requested date and weights each request's value by its chance
+of arriving late. The historical automatic plan is the input, and the probabilities are simulation estimates.
 
 **Network optimiser (`engine/optimizer.py`, Cost vs service page).** A mixed-integer programme (SciPy / HiGHS) over the
 rule plan's lots: the bought lots plus the review lots, each requisition once, in the first window it was due (6,806
@@ -312,10 +311,11 @@ service weight while each extra on-time unit costs less than the average cost of
 0.5 → 0.75: $170, so 0.5). FW26 and SS27 are reported as unseen seasons. Results are cached in
 `outputs/network_<hash>.json`.
 
-**Disruption drill (`engine/drill.py`, Disruption drill page).** Closes one factory for a period (known from the start
-of planning). The rule engine re-plans every window with that factory's capacity removed in those weeks
-(`CapacityLedger.closures`); the optimiser re-plans the same lots with those factory-weeks at zero. Example, VN01 closed
-September-October 2026: the rule engine buys 216k fewer units, the optimiser 27k fewer.
+**Disruption drill (`engine/drill.py`, Disruption drill page).** Replays the rule engine and the rolling optimizer
+with and without a factory closure, using the same eligible requests in all four plans. The dates are inclusive.
+Each Monday–Friday closure day removes one fifth of that production week's capacity. A full workweek closure
+removes the week's capacity entirely. This is a weekly capacity model with the closure known from the start.
+The report checks accounting, rule violations, optimizer fallbacks and capacity under the closure.
 
 **Data health (`engine/data_health.py`, Data health page).** Per requisition: unknown article or customer, uncertified
 factory, duplicates (errors); lead times outside the factory range, quantity outliers for the article (robust z > 5),

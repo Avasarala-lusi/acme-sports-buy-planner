@@ -8,9 +8,8 @@ The cost/service page and benchmark use a read-only, automatic historical replay
 replace the Buy Plan, edit saved planner decisions or include manual scenarios. The optimizer makes a joint
 factory choice within each formal buying window; it never optimizes all future windows in one solve.
 
-Risk simulation, disruption drill, data-health extensions and plain-English questions remain disabled.
-The old `Network` and `_legacy_whole_history_solve` implementation is retained only for the disabled disruption
-prototype. It is not used by either released page; migrate and validate that prototype before enabling it.
+On-time risk and the disruption drill now have independent release flags. The drill uses the same
+rolling optimizer as these pages. Data-health extensions and plain-English questions remain disabled.
 
 ## Rules before preferences
 

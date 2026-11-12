@@ -23,7 +23,7 @@ export function Planned() {
   const features = useQuery({ queryKey: ["features"], queryFn: api.features, staleTime: Infinity });
   return (
     <>
-      <PageHeader eyebrow="Upcoming work" title="Capabilities" subtitle="Core planning and forecasting are available. The rolling optimizer and benchmark are released after their checks pass. Delay simulation, disruption and other additions remain upcoming." />
+      <PageHeader eyebrow="Upcoming work" title="Capabilities" subtitle="Explore the available planning, forecasting and simulation tools. Data health monitoring is upcoming." />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {items.map(({ key, icon: Icon, title, text }) => {
           const on = features.data?.[key] ?? false;

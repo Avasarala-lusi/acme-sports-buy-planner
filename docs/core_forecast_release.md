@@ -9,9 +9,8 @@ technical-documentation archive are historical and must not be quoted as current
 The six-rule Buy Plan engine, weekly visibility, formal MID/EOM purchases, saved planner decisions,
 what-if checks, capacity, pull-forward, populated exports, five existing analyses and demand/load forecasting.
 The rolling optimizer and chronological planner benchmark are now separate read-only comparison features,
-controlled by independent flags. Simulated delivery probability, disruption drill and extra data-health
-prototypes remain disabled by `features.experimental: false`. Old optimizer numbers are not current evidence;
-see the November 5 supplement for the new method, validation and limitations.
+controlled by independent flags. On-time risk and the rolling disruption drill also have independent flags.
+Extra data-health prototypes remain disabled by `features.experimental: false`. See the November 5 supplement for the optimizer method, validation and limitations.
 
 ## Confirmed rules and implementation choices
 
