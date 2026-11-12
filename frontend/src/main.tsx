@@ -16,7 +16,7 @@ import { Checks } from "./pages/Checks";
 import { Planned } from "./pages/Planned";
 import { Impact } from "./pages/Impact";
 import { Risk } from "./pages/Risk";
-import { Drill } from "./pages/Drill";
+import { Drill, DrillProvider } from "./pages/Drill";
 import { Benchmark } from "./pages/Benchmark";
 import { Loading } from "./components/ui";
 
@@ -37,6 +37,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
       <RunProvider>
+        <DrillProvider>
         <HashRouter>
           <Routes>
             <Route element={<Layout />}>
@@ -58,6 +59,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             </Route>
           </Routes>
         </HashRouter>
+        </DrillProvider>
       </RunProvider>
       </ThemeProvider>
     </QueryClientProvider>

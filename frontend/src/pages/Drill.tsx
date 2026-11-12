@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Factory, Play } from "lucide-react";
 import { api } from "../api/client";
@@ -8,13 +8,30 @@ import { int, pct } from "../lib/format";
 
 const short = (f: string) => f.replace("ACME-", "");
 
+function useDrillSession() {
+  const [inputs, setInputs] = useState({
+    factory: "ACME-VN01", start: "2026-09-01", end: "2026-10-31", weight: 0.25,
+  });
+  const run = useMutation({
+    mutationFn: ({ factory, start, end, weight }: typeof inputs) => api.drill(factory, start, end, weight),
+  });
+  return { inputs, setInputs, run };
+}
+
+const DrillSession = createContext<ReturnType<typeof useDrillSession> | null>(null);
+
+// Keep the form and request alive while the router changes pages.
+export function DrillProvider({ children }: { children: ReactNode }) {
+  const session = useDrillSession();
+  return <DrillSession.Provider value={session}>{children}</DrillSession.Provider>;
+}
+
 export function Drill() {
   const factories = useQuery({ queryKey: ["factories"], queryFn: api.factories, staleTime: Infinity });
-  const [factory, setFactory] = useState("ACME-VN01");
-  const [start, setStart] = useState("2026-09-01");
-  const [end, setEnd] = useState("2026-10-31");
-  const [weight, setWeight] = useState(0.25);
-  const run = useMutation({ mutationFn: () => api.drill(factory, start, end, weight) });
+  const session = useContext(DrillSession);
+  if (!session) throw new Error("DrillProvider is required");
+  const { inputs, setInputs, run } = session;
+  const { factory, start, end, weight } = inputs;
   const r = run.data;
   const change = (before: number, after: number) => `${after > before ? "+" : ""}${int(after - before)}`;
 
@@ -25,29 +42,29 @@ export function Drill() {
 
       <Card className="mb-5 p-5">
         <div className="flex flex-wrap items-end gap-3">
-          <Select label="Factory" value={factory} onChange={(e) => setFactory(e.target.value)}>
+          <Select label="Factory" value={factory} onChange={(e) => setInputs({ ...inputs, factory: e.target.value })}>
             {(factories.data ?? []).map((f) => <option key={f.factory_id} value={f.factory_id}>{short(f.factory_id)} · {f.country}</option>)}
           </Select>
           <label className="flex flex-col gap-1 text-xs text-muted">Closed from
-            <input type="date" className={fieldClass} value={start} onChange={(e) => setStart(e.target.value)} /></label>
+            <input type="date" className={fieldClass} value={start} onChange={(e) => setInputs({ ...inputs, start: e.target.value })} /></label>
           <label className="flex flex-col gap-1 text-xs text-muted">to
-            <input type="date" className={fieldClass} value={end} onChange={(e) => setEnd(e.target.value)} /></label>
-          <Select label="Optimizer weight" value={weight} onChange={(e) => setWeight(Number(e.target.value))}>
+            <input type="date" className={fieldClass} value={end} onChange={(e) => setInputs({ ...inputs, end: e.target.value })} /></label>
+          <Select label="Optimizer weight" value={weight} onChange={(e) => setInputs({ ...inputs, weight: Number(e.target.value) })}>
             <option value={0}>0 · Cost focus</option>
             <option value={0.25}>0.25</option>
             <option value={0.5}>0.5</option>
             <option value={0.75}>0.75</option>
             <option value={1}>1 · On-time focus</option>
           </Select>
-          <Button variant="primary" onClick={() => run.mutate()} disabled={run.isPending || !factories.data?.some((f) => f.factory_id === factory) || !start || !end || end < start}>
+          <Button variant="primary" onClick={() => run.mutate(inputs)} disabled={run.isPending || !factories.data?.some((f) => f.factory_id === factory) || !start || !end || end < start}>
             <Play size={14} /> Run drill
           </Button>
-          <span className="text-xs text-faint">A new scenario can take several minutes.</span>
+          <span className="text-xs text-faint">A new scenario can take several minutes. You can visit other pages while it runs.</span>
         </div>
       </Card>
 
       {factories.error && <ErrorBox error={factories.error} />}
-      {run.isPending && <Loading label="Replaying both plans with and without the closure…" />}
+      {run.isPending && <Loading label={`Running ${short(run.variables.factory)} closure from ${run.variables.start} to ${run.variables.end}…`} />}
       {run.error && <ErrorBox error={run.error} />}
       {r && !run.isPending && (
         <>
