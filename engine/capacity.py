@@ -5,7 +5,8 @@ table is not used for planning decisions.
 """
 from collections import defaultdict
 from copy import deepcopy
-from datetime import date
+from datetime import date, timedelta
+from functools import lru_cache
 import pandas as pd
 
 from engine.calendar import manufacturing_weights
@@ -15,16 +16,29 @@ def _weekly_units():
     return defaultdict(float)
 
 
+@lru_cache(maxsize=4096)
+def _open_weekdays(closures, factory, week):
+    relevant = [(a, b) for f, a, b in closures if f == factory]
+    return sum(not any(a <= day <= b for a, b in relevant)
+               for day in (week + timedelta(days=n) for n in range(5)))
+
+
 class CapacityLedger:
     def __init__(self, weekly_capacity: dict[str, int], spread: bool = True, closures=None):
         self.capacity = dict(weekly_capacity)
         self.spread = spread
         self.units: dict[str, dict[date, float]] = defaultdict(_weekly_units)
         # disruption drill: (factory, first day, last day) periods with no capacity
-        self.closures = [(f, pd.Timestamp(a), pd.Timestamp(b)) for f, a, b in closures or []]
+        self.closures = tuple((f, pd.Timestamp(a).date(), pd.Timestamp(b).date()) for f, a, b in closures or [])
 
     def closed(self, factory: str, week) -> bool:
-        return any(f == factory and a <= pd.Timestamp(week) <= b for f, a, b in self.closures)
+        return bool(self.closures and _open_weekdays(self.closures, factory, pd.Timestamp(week).date()) == 0)
+
+    def weekly_limit(self, factory: str, week) -> float:
+        """Partial closures remove a proportional share of weekly capacity."""
+        if not self.closures:
+            return self.capacity[factory]
+        return self.capacity[factory] * _open_weekdays(self.closures, factory, pd.Timestamp(week).date()) / 5
 
     def copy(self) -> "CapacityLedger":
         new = CapacityLedger(self.capacity, self.spread)
@@ -38,8 +52,12 @@ class CapacityLedger:
 
     def utilization(self, factory: str, weeks: list[date]) -> float:
         """Highest utilisation (%) across the given weeks."""
-        cap = self.capacity[factory]
-        return max((self.units[factory].get(w, 0.0) / cap * 100 for w in weeks), default=0.0)
+        return max((self._load_pct(factory, w, self.units[factory].get(w, 0.0))
+                    for w in weeks), default=0.0)
+
+    def _load_pct(self, factory, week, units):
+        cap = self.weekly_limit(factory, week)
+        return units / cap * 100 if cap else (float("inf") if units > 1e-9 else 0.0)
 
     def allocations(self, start, mfg_days, qty):
         weights = manufacturing_weights(pd.Timestamp(start), float(mfg_days))
@@ -53,11 +71,8 @@ class CapacityLedger:
 
     def utilization_with(self, factory: str, start, mfg_days: int, qty: float) -> float:
         """Highest utilisation (%) over the lot's production weeks if the lot were added."""
-        cap = self.capacity[factory]
-        alloc = self.allocations(start, mfg_days, qty)
-        if self.closures and any(n > 0 and self.closed(factory, w) for w, n in alloc):
-            return float("inf")  # the factory is closed in part of the production period
-        return max((self.units[factory].get(w, 0.0) + n) / cap * 100 for w, n in alloc)
+        return max(self._load_pct(factory, w, self.units[factory].get(w, 0.0) + n)
+                   for w, n in self.allocations(start, mfg_days, qty))
 
     def add(self, factory: str, start, mfg_days: int, qty: float) -> None:
         for w, n in self.allocations(start, mfg_days, qty):
@@ -70,7 +85,7 @@ class CapacityLedger:
         import pandas as pd
         rows = [
             {"factory_id": f, "week": w, "units": u,
-             "weekly_capacity": self.capacity[f], "utilization_pct": u / self.capacity[f] * 100}
+             "weekly_capacity": self.weekly_limit(f, w), "utilization_pct": self._load_pct(f, w, u)}
             for f, weeks in self.units.items() for w, u in weeks.items() if abs(u) > 1e-9
         ]
         cols = ["factory_id", "week", "units", "weekly_capacity", "utilization_pct"]

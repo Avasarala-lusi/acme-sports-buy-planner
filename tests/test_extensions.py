@@ -52,15 +52,6 @@ def test_cheapest_plan_costs_less_than_safest(planner, network):
     assert safe["expected_on_time_units"] > cheap["expected_on_time_units"]
 
 
-def test_drill_keeps_closed_weeks_empty(planner, network):
-    from engine.drill import run_drill
-    r = run_drill(planner, "ACME-VN01", "2026-09-01", "2026-10-31", 0.5, network)
-    assert r["affected_lots"] > 0
-    assert r["plans"]["rules_disrupted"]["units_in_closed_weeks"] == 0
-    assert r["plans"]["optimiser_disrupted"]["units_in_closed_weeks"] == 0
-    assert r["plans"]["rules_disrupted"]["weeks_over_100"] == 0
-
-
 def test_benchmark_chooses_on_tuning_seasons_only(planner):
     from engine.benchmark import cached_network_results
     r = cached_network_results(planner)

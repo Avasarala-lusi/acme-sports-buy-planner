@@ -188,7 +188,7 @@ def solve(planner: Planner, weight: float, u: pd.DataFrame | None = None, opts: 
                                          planner.cfg['capacity']['spread_over_manufacturing'], closures)
     if closures is not None:
         ledger = ledger.copy()
-        ledger.closures = [(f, pd.Timestamp(a), pd.Timestamp(b)) for f, a, b in closures]
+        ledger.closures = CapacityLedger(ledger.capacity, closures=closures).closures
     t0 = time.monotonic()
     qty = u['qty'].to_numpy(dtype=float)
     moq = float(planner.cfg['quantities']['moq_per_market'])
@@ -237,7 +237,7 @@ def solve(planner: Planner, weight: float, u: pd.DataFrame | None = None, opts: 
             fw.setdefault((opt['factory'], week), []).append((j, float(units)))
     hard = planner.cfg['capacity']['hard_limit_pct']/100
     for (factory, week), parts in fw.items():
-        cap = 0. if ledger.closed(factory, week) else ledger.capacity[factory]*hard
+        cap = ledger.weekly_limit(factory, week)*hard
         headroom = cap-ledger.units[factory].get(week, 0.)
         if headroom < -1e-6: raise ValueError('Existing commitments exceed the planning capacity ceiling')
         constraint([j for j, _ in parts], [q for _, q in parts], upper=max(0., headroom))

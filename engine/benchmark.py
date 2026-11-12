@@ -68,7 +68,7 @@ def plan_kpis(planner, ids):
         units_in_closed_weeks=0., orders_below_mpq=None)
 
 
-def _validation(planner):
+def validate_plan(planner):
     accounting = accounting_report(planner)
     violations = rule_violations(planner)
     fallbacks = sum(bool(r.get('fallback')) for r in getattr(planner,'optimizer_runs',[]))
@@ -147,9 +147,9 @@ def replay_weight(planner, weight, populations, end, cache=False):
     alternative.plan_through(planner.runs.iloc[end]['run_id'])
     tune=plan_kpis(alternative,eligible_ids(alternative))
     # Capture proof/metrics NOW, while no test-period requests have been processed.
-    tune_valid=_validation(alternative)
+    tune_valid=validate_plan(alternative)
     alternative.plan_all()
-    valid=_validation(alternative)
+    valid=validate_plan(alternative)
     results={k:plan_kpis(alternative,pop) for k,pop in populations.items()}
     approach=dict(key=f'opt_{weight:g}',label=f'Optimizer, weight {weight:g}',kind='optimiser',weight=weight,
                   seconds=time.monotonic()-t0,status='Verified rolling replay' if valid['passed'] else 'Review required',
@@ -183,7 +183,7 @@ def network_results(planner, cache_weights=False):
     baseline={key:evaluate_as_is(planner,pd.DataFrame({'pr_ids':pop}),PlannedOnly()) for key,pop in populations.items()}
     for value in baseline.values(): value['late_units']=value['units_bought']-value['on_time_units']
     approaches=[dict(key='as_is',label='Supplied assignments (reference)',kind='baseline',results=baseline),
-                dict(key='rules',label='Rule engine',kind='rules',results={k:plan_kpis(planner,pop) for k,pop in populations.items()},validation=_validation(planner))]
+                dict(key='rules',label='Rule engine',kind='rules',results={k:plan_kpis(planner,pop) for k,pop in populations.items()},validation=validate_plan(planner))]
     candidates=[]; plans=[]
     for weight in weights:
         payload=replay_weight(planner,weight,populations,end,cache=cache_weights)

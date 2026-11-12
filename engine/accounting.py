@@ -15,7 +15,7 @@ def overload_without_last_chance(planner: Planner) -> float:
     """Highest weekly load from ALL bought lots (legacy function name retained)."""
     lots = planner.bought_lots()
     ledger = CapacityLedger(planner.factories["weekly_capacity_units"].to_dict(),
-                            planner.cfg["capacity"]["spread_over_manufacturing"])
+                            planner.cfg["capacity"]["spread_over_manufacturing"], planner.ledger.closures)
     for lot in lots.itertuples():
         ledger.add(lot.assigned_factory, lot.production_start, lot.mfg_days, lot.consolidated_qty)
     t = ledger.table()
