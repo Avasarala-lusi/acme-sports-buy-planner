@@ -21,7 +21,7 @@ export function Risk() {
 
   const header = (
     <PageHeader eyebrow="On-time probability · lead-time variation" title="How likely is each lot to arrive on time?"
-      subtitle="The plan uses quoted lead times. Real production and shipping vary, so this simulates each lot's lead times within its factory's published range and shows the chance it arrives by the requested date, weighted by sales value."
+      subtitle="Explore delivery risk for purchases in the automatic plan. We vary planned production and shipping times using assumptions based on each factory’s published range. The results are simulation estimates."
       actions={<Segmented value={scope} onChange={setScope} options={[{ value: "all", label: "Whole plan" }, { value: "run", label: runId }]} />} />
   );
   if (q.isLoading) return <>{header}<Loading label="Simulating lead times…" /></>;
@@ -61,7 +61,7 @@ export function Risk() {
               </div>
             ))}
           </div>
-          <p className="mt-3 text-xs text-muted">Most of the gap comes from lots planned to arrive on, or a day or two before, the requested date: correct on paper, but with no buffer for a late shipment. A few days of buffer on high-value lots would protect most of the value at risk.</p>
+          <p className="mt-3 text-xs text-muted">Each lot is grouped by the expected share of its units arriving on time. Sales value at risk weights each request’s sales value by its simulated chance of arriving late.</p>
         </Card>
         <Card className="p-5">
           <SectionTitle hint="planned vs expected, with the delay range used">By factory</SectionTitle>
@@ -97,7 +97,7 @@ export function Risk() {
         { key: "units", header: "Units", align: "right", render: (x) => <span className="font-num">{int(x.units)}</span> },
         { key: "earliest_rdd", header: "Requested", render: (x) => date(x.earliest_rdd) },
         { key: "min_slack_days", header: "Buffer", align: "right", render: (x) => <span className="font-num">{x.min_slack_days.toFixed(0)} d</span> },
-        { key: "p_on_time", header: "Chance on time", align: "right",
+        { key: "p_on_time", header: "Expected units on time (%)", align: "right",
           render: (x) => <Badge tone={x.p_on_time < 0.5 ? "bad" : x.p_on_time < 0.8 ? "warn" : "good"}>{pct(x.p_on_time * 100, 0)}</Badge> },
         { key: "nsv_at_risk_usd", header: "Value at risk", align: "right", render: (x) => <span className="font-num">{moneyShort(x.nsv_at_risk_usd)}</span> },
       ]} />

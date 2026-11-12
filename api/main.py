@@ -170,7 +170,7 @@ def data_issues():
 def features():
     cfg = automatic_planner().cfg.get("features", {})
     experimental = cfg.get("experimental", False)
-    return {"forecast": True, "risk": experimental, "optimizer": cfg.get("optimizer", False), "drill": experimental,
+    return {"forecast": True, "risk": cfg.get("risk", False), "optimizer": cfg.get("optimizer", False), "drill": experimental,
             "benchmark": cfg.get("benchmark", False), "ask": False, "data_health": experimental}
 
 
@@ -533,7 +533,8 @@ def _risk(run_id: str | None):
 @app.get("/risk")
 def risk_view(run_id: str | None = None):
     """On-time probability of the bought plan (or one buying run) under lead-time variation."""
-    _require_experimental()
+    if not features()["risk"]:
+        raise HTTPException(409, "On-time risk is disabled")
     if run_id is not None:
         _check_run(run_id)
     return _risk(run_id)

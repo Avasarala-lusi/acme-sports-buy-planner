@@ -75,7 +75,8 @@ forecast:
   default_release_lag_weeks: 13 # assumption only when a factory has no known eligible PR history
 
 features:
-  experimental: false           # upcoming: simulated on-time risk, disruption drill and data health
+  experimental: false           # upcoming: disruption drill and data health
+  risk: true                    # assumed lead-time variation on automatic purchases
   optimizer: true               # rolling known-demand comparison; separate from disabled prototypes
   benchmark: true               # shared eligible population; earlier-only slider selection
 
