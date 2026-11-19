@@ -168,9 +168,9 @@ def test_impact_endpoint(client):
 
 def test_extension_endpoints(client):
     f = client.get("/features").json()
-    assert not any(f[k] for k in ["data_health", "ask"])
+    assert not any(f[k] for k in ["data_health"])
     assert f["optimizer"] and f["benchmark"] and f["risk"] and f["drill"]
-    assert f["forecast"]
+    assert f["forecast"] and f["ask"]
     for path in ["/data-health"]:
         assert client.get(path).status_code == 409
 

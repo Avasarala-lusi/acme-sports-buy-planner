@@ -138,10 +138,10 @@ function HoldScenario({ runId, draft }: { runId: string; draft: boolean }) {
   );
 }
 
-function DelayScenario({ runId, lots }: { runId: string; lots: Lot[] }) {
+export function DelayScenario({ runId, lots, initial }: { runId: string; lots: Lot[]; initial?: { factory: string; days: number } }) {
   const factories = useMemo(() => [...new Set(lots.map((l) => l.assigned_factory))].sort(), [lots]);
-  const [factory, setFactory] = useState(factories[0] ?? "");
-  const [days, setDays] = useState(14);
+  const [factory, setFactory] = useState(initial?.factory ?? factories[0] ?? "");
+  const [days, setDays] = useState(initial?.days ?? 14);
   useEffect(() => {
     if (!factories.includes(factory)) setFactory(factories[0] ?? "");
   }, [factories, factory]);

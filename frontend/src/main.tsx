@@ -14,6 +14,7 @@ import { PullForward } from "./pages/PullForward";
 import { Export } from "./pages/Export";
 import { Checks } from "./pages/Checks";
 import { Planned } from "./pages/Planned";
+import { Ask } from "./pages/Ask";
 import { Impact } from "./pages/Impact";
 import { Risk } from "./pages/Risk";
 import { Drill, DrillProvider } from "./pages/Drill";
@@ -42,6 +43,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           <Routes>
             <Route element={<Layout />}>
               <Route index element={<BuyPlan />} />
+              <Route path="ask" element={<Ask />} />
               <Route path="what-if" element={<WhatIf />} />
               <Route path="pull-forward" element={<PullForward />} />
               <Route path="capacity" element={<Suspense fallback={<Loading />}><Capacity /></Suspense>} />

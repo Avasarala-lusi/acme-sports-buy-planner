@@ -9,6 +9,7 @@ import { api } from "../api/client";
 import { useRun } from "../lib/run";
 import { useTheme, type ThemeChoice } from "../lib/theme";
 import { date, shortDate } from "../lib/format";
+import { AskAssistant } from "./AskAssistant";
 import { CommandPalette } from "./CommandPalette";
 import { cx } from "./ui";
 
@@ -28,7 +29,7 @@ const nav = [
   { to: "/checks", label: "Data & checks", icon: ClipboardCheck },
   { to: "/data-health", label: "Data health", icon: HeartPulse },
 ];
-const pages = [...nav.map(({ to, label }) => ({ to, label })), { to: "/planned", label: "Capabilities" }];
+const pages = [...nav.map(({ to, label }) => ({ to, label })), { to: "/planned", label: "Capabilities" }, { to: "/ask", label: "Ask in plain English" }];
 const hints: Record<string, string> = {
   "/": "what to buy, from which factory, and why",
   "/what-if": "test a hold, delay or factory switch on a copy",
@@ -230,6 +231,7 @@ export function Layout() {
           </div>
         </main>
       </div>
+      <AskAssistant />
       <CommandPalette open={palette} onClose={() => setPalette(false)} pages={pages.filter(visiblePage)} />
     </div>
   );

@@ -6,7 +6,7 @@ import type { Features } from "../api/types";
 import { Badge, Card, PageHeader } from "../components/ui";
 
 const ROUTES: Partial<Record<keyof Features, string>> = {
-  forecast: "/forecast", optimizer: "/optimizer", risk: "/risk", drill: "/drill", benchmark: "/benchmark", data_health: "/data-health",
+  ask: "/ask", forecast: "/forecast", optimizer: "/optimizer", risk: "/risk", drill: "/drill", benchmark: "/benchmark", data_health: "/data-health",
 };
 
 const items: { key: keyof Features; icon: typeof Gauge; title: string; text: string }[] = [
@@ -15,7 +15,7 @@ const items: { key: keyof Features; icon: typeof Gauge; title: string; text: str
   { key: "risk", icon: Gauge, title: "On-time probability", text: "Simulate lead-time variation to show each lot's chance of arriving by its requested date, weighted by sales value." },
   { key: "drill", icon: Activity, title: "Disruption drill", text: "Close a factory for a period and compare how the rule-based plan and the optimised plan respond." },
   { key: "benchmark", icon: Trophy, title: "Planner benchmark", text: "Compare planning approaches on cost, on-time units and unresolved demand over seasons not used for tuning." },
-  { key: "ask", icon: MessageSquare, title: "Ask in plain English", text: "Type a question such as \"What if Vietnam is two weeks late?\" and get the scenario and its impact." },
+  { key: "ask", icon: MessageSquare, title: "Ask in plain English", text: "Describe a production delay, confirm the factory and days, and see the delivery impact." },
   { key: "data_health", icon: ShieldAlert, title: "Data health monitoring", text: "Automatically flag unusual records in each data load before they affect the plan." },
 ];
 

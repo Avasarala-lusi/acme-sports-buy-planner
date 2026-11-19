@@ -103,3 +103,16 @@ Check that `data/raw/` holds data v5 (25,141 requisitions in `fact_purchase_requ
 
 ## Team
 Akshay Revankar · Lusi Zhang · Dilip Nallamasa
+
+
+## Plain-English production delay questions
+
+Select the floating **Ask in plain English** assistant button at the bottom right
+of any page. The panel keeps your question and result when you close and reopen it. Example questions
+include “What if Vietnam is two weeks late?” and “Delay production at ACME-VN01
+by 14 days.” Review the factory, delay and selected run, then confirm the simulation.
+The feature supports one factory and 1–60 days. It matches supported phrases locally
+and uses the existing delivery-delay simulator. Questions with missing or unsupported
+details receive a clarification message. Changing the selected run clears the proposal.
+
+Run the phrase-matching tests with `node frontend/tests/delayQuestion.test.mjs`.

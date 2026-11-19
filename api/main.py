@@ -172,7 +172,7 @@ def features():
     cfg = automatic_planner().cfg.get("features", {})
     experimental = cfg.get("experimental", False)
     return {"forecast": True, "risk": cfg.get("risk", False), "optimizer": cfg.get("optimizer", False), "drill": cfg.get("drill", False),
-            "benchmark": cfg.get("benchmark", False), "ask": False, "data_health": experimental}
+            "benchmark": cfg.get("benchmark", False), "ask": True, "data_health": experimental}
 
 
 def _require_experimental():
