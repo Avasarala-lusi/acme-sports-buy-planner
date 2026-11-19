@@ -527,18 +527,20 @@ def impact_view(price: float = Query(21.0, ge=1, le=1000)):
 
 # ------------------------------------------------------------------ extensions
 @lru_cache(maxsize=128)
-def _risk(run_id: str | None):
-    return _json(risk.risk_report(automatic_planner(), run_id))
+def _risk(run_id: str | None, early_share: float | None = None, late_share: float | None = None):
+    return _json(risk.risk_report(automatic_planner(), run_id, early_share=early_share, late_share=late_share))
 
 
 @app.get("/risk")
-def risk_view(run_id: str | None = None):
+def risk_view(run_id: str | None = None,
+              early_share: float | None = Query(None, ge=0, le=2),
+              late_share: float | None = Query(None, ge=0, le=2)):
     """On-time probability of the bought plan (or one buying run) under lead-time variation."""
     if not features()["risk"]:
         raise HTTPException(409, "On-time risk is disabled")
     if run_id is not None:
         _check_run(run_id)
-    return _risk(run_id)
+    return _risk(run_id, early_share, late_share)
 
 
 _network_lock = threading.Lock()

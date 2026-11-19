@@ -22,17 +22,24 @@ BANDS = [(0.0, 0.5, "below 50%"), (0.5, 0.8, "50-80%"), (0.8, 0.95, "80-95%"), (
 class DelayModel:
     """Total delay (manufacturing + transit, days) per factory, as sorted simulated draws."""
 
-    def __init__(self, planner: Planner):
-        cfg = planner.cfg.get("risk", {})
+    def __init__(self, planner: Planner, early_share: float | None = None, late_share: float | None = None):
+        cfg = dict(planner.cfg.get("risk", {}))
+        if early_share is not None:
+            cfg["early_share_of_range"] = early_share
+        if late_share is not None:
+            cfg["late_share_of_range"] = late_share
         n = int(cfg.get("simulations", 20000))
         early, late = float(cfg.get("early_share_of_range", 0.25)), float(cfg.get("late_share_of_range", 0.5))
+        if not np.isfinite([early, late]).all() or min(early, late) < 0 or max(early, late) > 2:
+            raise ValueError("Early and late shares must be between 0 and 2")
+        self.assumption = dict(early_share_of_range=early, late_share_of_range=late, simulations=n)
         rng = np.random.default_rng(int(cfg.get("seed", 7)))
         self.draws: dict[str, np.ndarray] = {}
         for f, r in planner.factories.iterrows():
             total = np.zeros(n)
             for lo, hi in [("mfg_lt_min_days", "mfg_lt_max_days"), ("trans_lt_min_days", "trans_lt_max_days")]:
                 width = float(r[hi] - r[lo])
-                total += rng.triangular(-early * width, 0.0, late * width, n) if width > 0 else 0.0
+                total += rng.triangular(-early * width, 0.0, late * width, n) if width > 0 and early + late > 0 else 0.0
             self.draws[f] = np.sort(total)
 
     def p_on_time(self, factory, slack_days, *, exclusive=False) -> np.ndarray:
@@ -88,9 +95,10 @@ def _band(p: float) -> str:
     return next(label for lo, hi, label in BANDS if lo <= p < hi)
 
 
-def risk_report(planner: Planner, run_id: str | None = None, top: int = 200) -> dict:
+def risk_report(planner: Planner, run_id: str | None = None, top: int = 200,
+                early_share: float | None = None, late_share: float | None = None) -> dict:
     """On-time probability of the bought plan (or one buying run): summary, bands, factories and riskiest lots."""
-    model = DelayModel(planner)
+    model = DelayModel(planner, early_share, late_share)
     if run_id is None:
         planner.plan_all()
     else:
@@ -101,7 +109,7 @@ def risk_report(planner: Planner, run_id: str | None = None, top: int = 200) -> 
     r = lot_risk(planner, lots, model)
     if not len(r):
         return {"run_id": run_id, "lots": 0, "units": 0.0, "bands": [], "by_factory": [], "riskiest": [],
-                "factories": []}
+                "factories": [], "assumption": model.assumption}
     units = float(r["units"].sum())
     nsv = float(r["nsv_usd"].sum())
     r["band"] = r["p_on_time"].map(_band)
@@ -111,7 +119,6 @@ def risk_report(planner: Planner, run_id: str | None = None, top: int = 200) -> 
                                              nsv_at_risk_usd=("nsv_at_risk_usd", "sum")).reset_index()
     by_f["planned_on_time_pct"] = by_f["planned"] / by_f["units"] * 100
     by_f["expected_on_time_pct"] = by_f["expected"] / by_f["units"] * 100
-    cfg = planner.cfg.get("risk", {})
     factories = [{"factory_id": f, "delay_p10_days": model.quantile(f, 0.1), "delay_p50_days": model.quantile(f, 0.5),
                   "delay_p90_days": model.quantile(f, 0.9)} for f in planner.factories.index]
     riskiest = r.sort_values("nsv_at_risk_usd", ascending=False).head(top)
@@ -123,9 +130,7 @@ def risk_report(planner: Planner, run_id: str | None = None, top: int = 200) -> 
         "nsv_usd": nsv, "nsv_at_risk_usd": float(r["nsv_at_risk_usd"].sum()),
         "value_weighted_on_time_pct": (1 - float(r["nsv_at_risk_usd"].sum()) / nsv) * 100 if nsv else 0.0,
         "planned_on_time_but_at_risk_lots": int(((r["on_time"]) & (r["p_on_time"] < 0.8)).sum()),
-        "assumption": {"early_share_of_range": cfg.get("early_share_of_range", 0.25),
-                       "late_share_of_range": cfg.get("late_share_of_range", 0.5),
-                       "simulations": cfg.get("simulations", 20000)},
+        "assumption": model.assumption,
         "bands": [{"band": b, "lots": int(bands["lots"].get(b, 0)), "units": float(bands["units"].get(b, 0))}
                   for *_, b in BANDS],
         "by_factory": by_f.drop(columns=["planned", "expected"]).to_dict("records"),

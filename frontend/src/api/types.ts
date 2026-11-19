@@ -428,7 +428,7 @@ export interface RiskLot {
 export interface Risk {
   run_id: string | null; lots: number; units: number; planned_on_time_pct: number; expected_on_time_pct: number;
   expected_on_time_units: number; nsv_usd: number; nsv_at_risk_usd: number; value_weighted_on_time_pct: number;
-  planned_on_time_but_at_risk_lots: number; assumption: { early_share_of_range: number; late_share_of_range: number };
+  planned_on_time_but_at_risk_lots: number; assumption: { early_share_of_range: number; late_share_of_range: number; simulations: number };
   bands: { band: string; lots: number; units: number }[];
   by_factory: { assigned_factory: string; units: number; nsv_at_risk_usd: number; planned_on_time_pct: number; expected_on_time_pct: number }[];
   factories: { factory_id: string; delay_p10_days: number; delay_p50_days: number; delay_p90_days: number }[];

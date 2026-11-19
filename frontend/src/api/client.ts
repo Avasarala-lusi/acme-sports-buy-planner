@@ -44,9 +44,17 @@ export const api = {
     request<ForecastDecision>(`/forecast/${run}/lots/${lot}?factory=${encodeURIComponent(factory)}`),
   backtest: () => request<Backtest>("/forecast-backtest"),
   seasonality: () => request<Seasonality>("/forecast-seasonality"),
-  impact: (price: number) => request<Impact>(`/impact?price=${price}`),
+  impact: (price?: number) => request<Impact>(price === undefined ? "/impact" : `/impact?price=${price}`),
   features: () => request<Features>("/features"),
-  risk: (run?: string) => request<Risk>(run ? `/risk?run_id=${run}` : "/risk"),
+  risk: (run?: string, assumptions?: { early: number; late: number }) => {
+    const params = new URLSearchParams();
+    if (run) params.set("run_id", run);
+    if (assumptions) {
+      params.set("early_share", String(assumptions.early));
+      params.set("late_share", String(assumptions.late));
+    }
+    return request<Risk>(`/risk?${params}`);
+  },
   networkPlans: () => request<NetworkPlans>("/network-plans"),
   drill: (factory: string, start: string, end: string, weight: number) =>
     request<DrillResult>("/drill", { method: "POST", ...body({ factory, start, end, weight }) }),

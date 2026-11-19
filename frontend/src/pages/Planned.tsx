@@ -12,7 +12,7 @@ const ROUTES: Partial<Record<keyof Features, string>> = {
 const items: { key: keyof Features; icon: typeof Gauge; title: string; text: string }[] = [
   { key: "forecast", icon: LineChart, title: "Load forecast", text: "Predict each factory's load four buying windows ahead, so demand is pulled forward before a factory overloads." },
   { key: "optimizer", icon: SlidersHorizontal, title: "Cost vs. service planning", text: "Plan all six factories together and compare cost-focused and planned-service-focused assignments, with priority and quantity/capacity checks." },
-  { key: "risk", icon: Gauge, title: "On-time probability", text: "Simulate lead-time variation to show each lot's chance of arriving by its requested date, weighted by sales value." },
+  { key: "risk", icon: Gauge, title: "Delay simulation", text: "Adjust delay assumptions and compare the estimated share of purchased units arriving on time." },
   { key: "drill", icon: Activity, title: "Disruption drill", text: "Close a factory for a period and compare how the rule-based plan and the optimised plan respond." },
   { key: "benchmark", icon: Trophy, title: "Planner benchmark", text: "Compare planning approaches on cost, on-time units and unresolved demand over seasons not used for tuning." },
   { key: "ask", icon: MessageSquare, title: "Ask in plain English", text: "Describe a production delay, confirm the factory and days, and see the delivery impact." },

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Activity, BarChart3, Gauge, HeartPulse, SlidersHorizontal, Trophy, TrendingUp, CircleDollarSign, CalendarClock, Globe2, ChevronLeft, ChevronRight, ClipboardCheck, Download, FlaskConical, Layers, ListChecks,
+  Activity, BarChart3, Gauge, HeartPulse, SlidersHorizontal, Trophy, TrendingUp, CalendarClock, Globe2, ChevronLeft, ChevronRight, ClipboardCheck, Download, FlaskConical, Layers, ListChecks,
   Monitor, Moon, RotateCcw, Search, ShoppingCart, Sparkles, Sun,
 } from "lucide-react";
 import { api } from "../api/client";
@@ -20,9 +20,9 @@ const nav = [
   { to: "/capacity", label: "Capacity", icon: BarChart3 },
   { to: "/forecast", label: "Forecast", icon: TrendingUp },
   { to: "/network", label: "Network", icon: Globe2 },
-  { to: "/impact", label: "Delivery impact", icon: CircleDollarSign },
+  { to: "/impact", label: "Plan coverage", icon: ListChecks },
   { to: "/optimizer", label: "Cost vs service", icon: SlidersHorizontal },
-  { to: "/risk", label: "On-time risk", icon: Gauge },
+  { to: "/risk", label: "Delay simulation", icon: Gauge },
   { to: "/drill", label: "Disruption drill", icon: Activity },
   { to: "/benchmark", label: "Benchmark", icon: Trophy },
   { to: "/export", label: "Export", icon: Download },
@@ -37,11 +37,11 @@ const hints: Record<string, string> = {
   "/capacity": "weekly factory load from our assignments",
   "/network": "which factory ships where this week",
   "/forecast": "demand that has not arrived yet, and the load it will bring",
-  "/impact": "who receives late or undelivered demand, and what it is worth",
+  "/impact": "planned on-time, late and unbought demand",
   "/export": "fact_buy_plan_suggestions",
   "/checks": "validation, settings and data findings",
   "/optimizer": "compare cost-focused and service-focused rolling plans",
-  "/risk": "chance each lot arrives on time when lead times vary",
+  "/risk": "compare delivery estimates under adjustable delay assumptions",
   "/drill": "close a factory and compare how the plans respond",
   "/benchmark": "rules, optimiser and today's assignments, season by season",
   "/data-health": "unusual records in each data load",
@@ -135,9 +135,9 @@ export function Layout() {
           <div className="px-2.5 pb-1 pt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">Plan</div>
           {nav.slice(0, 2).map((n) => <NavItem key={n.to} {...n} />)}
           <div className="px-2.5 pb-1 pt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">Capacity</div>
-          {nav.slice(2, 7).map((n) => <NavItem key={n.to} {...n} />)}
-          {!!featureFlags?.optimizer && <div className="px-2.5 pb-1 pt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">Optimise</div>}
-          {nav.slice(7, 11).filter(visiblePage).map((n) => <NavItem key={n.to} {...n} />)}
+          {nav.slice(2, 6).map((n) => <NavItem key={n.to} {...n} />)}
+          <div className="px-2.5 pb-1 pt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">Optimise</div>
+          {nav.slice(6, 11).filter(visiblePage).map((n) => <NavItem key={n.to} {...n} />)}
           <div className="px-2.5 pb-1 pt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">Deliver</div>
           {nav.slice(11).filter(visiblePage).map((n) => <NavItem key={n.to} {...n} />)}
           <div className="px-2.5 pb-1 pt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">Labs</div>

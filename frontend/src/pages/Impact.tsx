@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CircleDollarSign, Clock, Factory, PackageX } from "lucide-react";
+import { AlertTriangle, Clock, Factory, PackageX } from "lucide-react";
 import { api } from "../api/client";
 import type { ImpactRow, ImpactStatus } from "../api/types";
 import { DataTable } from "../components/DataTable";
 import { Badge, Card, ErrorBox, Kpi, Loading, PageHeader, SectionTitle, Segmented, cx } from "../components/ui";
-import { int, moneyShort, pct } from "../lib/format";
+import { int, pct } from "../lib/format";
 
-const PRICES = ["19", "21", "22"] as const;
 type Dim = "by_market" | "by_product_line" | "by_category" | "by_channel" | "by_segment" | "top_customers" | "by_factory" | "by_article";
 const DIMS: { value: Dim; label: string; key: string }[] = [
   { value: "by_market", label: "Market", key: "market" },
@@ -52,9 +51,8 @@ function Split({ title, data }: { title: string; data: Record<string, ImpactStat
 }
 
 export function Impact() {
-  const [price, setPrice] = useState<(typeof PRICES)[number]>("21");
   const [dim, setDim] = useState<Dim>("by_market");
-  const q = useQuery({ queryKey: ["impact", price], queryFn: () => api.impact(Number(price)) });
+  const q = useQuery({ queryKey: ["impact"], queryFn: () => api.impact() });
 
   if (q.isLoading) return <Loading label="Measuring late and undelivered demand…" />;
   if (q.error) return <ErrorBox error={q.error} />;
@@ -65,19 +63,17 @@ export function Impact() {
 
   return (
     <>
-      <PageHeader eyebrow="Simulated planning impact · automatic plan vs baseline" title="Who is affected, and how much"
-        subtitle={`Historical automatic-plan comparison, not the current manual scenario or observed deliveries. Includes ${int(r.unconfirmed_conflict_units)} units of unconfirmed last-chance conflicts awaiting a decision. Dollar exposure uses an illustrative $${r.price_per_unit_usd}/unit.`}
-        actions={<Segmented value={price} onChange={setPrice} options={PRICES.map((p) => ({ value: p, label: `$${p}/unit` }))} />} />
+      <PageHeader eyebrow="Historical planning simulation" title="Plan coverage"
+        subtitle={`Compare the automatic plan with the supplied baseline across the historical dataset. Includes ${int(r.unconfirmed_conflict_units)} units of unconfirmed last-chance demand awaiting review.`} />
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-5 grid gap-3 sm:grid-cols-3">
         <Kpi icon={Clock} label="On time · baseline → plan"
           value={`${pct(r.baseline["on time"]?.share_pct ?? 0, 0)} → ${pct(r.plan["on time"]?.share_pct ?? 0, 0)}`}
           sub={`of ${int(r.firm_units)} compared units; purchases only: ${pct((r.plan["on time"]?.units ?? 0) / Math.max(1, (r.plan["on time"]?.units ?? 0) + planLate) * 100, 1)}`} />
-        <Kpi icon={AlertTriangle} label="Delivered late (plan)" value={int(planLate)}
+        <Kpi icon={AlertTriangle} label="Units planned late" value={int(planLate)}
           sub={`median ${Math.round(r.plan_median_days_late)} days late in the simulated schedule`} />
         <Kpi icon={PackageX} label="Not bought" value={int(notBought)} sub="capacity, minimums, timing or eligibility conflicts; planner decides" />
-        <Kpi icon={CircleDollarSign} label={`Value not on time vs baseline · $${r.price_per_unit_usd}/unit`}
-          value={moneyShort(r.extra_usd_at_price)} sub={`${moneyShort(r.extra_usd_range[0])} – ${moneyShort(r.extra_usd_range[1])} at $19–22`} />
+
       </div>
 
       <div className="mb-5 grid gap-4 xl:grid-cols-[1.2fr_1fr]">
@@ -99,9 +95,8 @@ export function Impact() {
             unpurchased units ({int(notBought)}) need review. Capacity, timing, minimums and eligibility all contribute; capacity is not the sole cause of the timing gap.
           </p>
           <p className="mt-3 rounded-lg bg-sidebar p-2.5 text-xs text-faint">
-            Footnote: ${r.price_per_unit_usd}/unit is Roberto’s illustrative assumption (sensitivity $19–22), not an actual penalty or profit loss. Unbought demand is separate from late purchases. Factory breakdown uses the assigned factory for purchases and intended primary for unbought demand. The sales orders in the
-            data average {moneyShort(r.order_value_per_unit_usd)} per unit, so order-value figures are about{" "}
-            {Math.round(r.order_value_per_unit_usd / r.price_per_unit_usd)}× higher.
+            Results use simulated arrival dates. Factory breakdowns use the assigned factory for purchased units
+            and the intended primary factory for unbought units. Saved manual scenarios have a separate workflow.
           </p>
         </Card>
       </div>
@@ -121,12 +116,11 @@ export function Impact() {
         { key: "plan_late_units", header: "Late", align: "right", render: (x) => <span className="font-num">{int(x.plan_late_units)}</span> },
         { key: "not_bought_units", header: "Not bought", align: "right", render: (x) => <span className="font-num">{int(x.not_bought_units)}</span> },
         { key: "plan_median_days_late", header: "Median days late", align: "right", render: (x) => <span className="font-num">{Math.round(x.plan_median_days_late)}</span> },
-        { key: "usd_at_price", header: `Value vs baseline · $${r.price_per_unit_usd}`, align: "right",
-          render: (x) => <span className="font-num">{moneyShort(x.usd_at_price)}</span> },
+
       ]} />
 
       <Card className="mt-5 p-5">
-        <SectionTitle hint="units delivered late, by how late">How late</SectionTitle>
+        <SectionTitle hint="units planned late, grouped by delay">How late</SectionTitle>
         <div className="grid gap-3 sm:grid-cols-4">
           {r.late_bands.map((b) => (
             <div key={b.band} className="rounded-xl border border-line p-3">
