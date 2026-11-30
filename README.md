@@ -15,7 +15,7 @@ supply-chain challenge: weekly visibility, MID/EOM purchases. Runs on the client
   No-Go cancels selected PRs. Approvals and last-chance status never bypass the 100% ceiling.
 - **Pull-forward analysis:** capacity-driven, across the next four buying windows; moves are tested together on one ledger with MOQ and MPQ checks.
 - **Demand and load forecast:** 17-week intake estimates with explicit fallback/range status; saved-decision load and four-window pressure warnings beside purchase decisions. Eight methods run under past-only tests with a separate final period. Forecasts do not create purchases or reserve capacity.
-- **Planning impact:** simulated late and unbought demand by market, product line, article, factory and customer. $21/unit is illustrative exposure, not a verified price, penalty or profit loss.
+- **Plan coverage:** simulated on-time, late and unbought demand by market, product line, article, factory and customer. Report these together; this page does not present an assumed $21/unit loss.
 - **Trend notebook** (`notebooks/trend_analysis.ipynb`): the five required analyses over 100 weeks: seasonal demand, factory utilisation and backup triggers, pull-forward opportunities, forecast vs confirmed-order coverage, and sales value by market and credit rating.
 - **Validation:** complete accounting, rule-violation checks, hand-checked scenarios, comparison with the as-is plan and evaluation against the client's baseline.
 - **Documentation:** `docs/technical_documentation.md`; hand-checkable calculations in `docs/worked_examples.md`;
@@ -23,7 +23,7 @@ supply-chain challenge: weekly visibility, MID/EOM purchases. Runs on the client
 
 ## Roadmap
 
-Current rule details and provisional defaults: `docs/client_rule_updates.md`. Old worked examples and
+Current rule configuration: `config/thresholds.yaml`; explanations: `docs/technical_documentation.md`. Old worked examples and
 numeric comparisons must be regenerated before reuse. `suggested_rdd` is the single proposed arrival date.
 
 Cost/service planning and planner benchmark use a read-only chronological replay: client priority and quantity/
@@ -31,61 +31,189 @@ capacity checks come before cost versus planned on-time service. They compare th
 with earlier-period setting selection and separately reported later results. They do not change saved purchases.
 See [optimizer/benchmark release details](docs/optimizer_benchmark_release.md).
 
-Under **Optimise**, **On-time risk** estimates delivery risk for purchases in the automatic plan using
-assumed lead-time variation. **Disruption drill** compares the rule engine and rolling optimizer with and
+Under **Optimise**, **Delay simulation** reports the estimated on-time share under adjustable
+early/late lead-time assumptions for purchases in the automatic plan. These are simulated estimates, not measured delivery probabilities. **Disruption drill** compares the rule engine and rolling optimizer with and
 without a factory closure. Each closed weekday removes one fifth of the affected week's capacity. A new
 drill replays the supplied history and can take several minutes. Data-health extensions remain disabled.
 
-## Run it
-Validated with Python 3.12; use Python 3.12 and Node.js 18+ for the documented setup.
+## Set up from a fresh clone
+
+Requires **Python 3.12** and **Node.js 20+**. The reference environment is macOS arm64,
+Python **3.12.15**, Node **26.12.0**, npm **11.20.0**. Windows/Linux installation has not
+been independently validated. On macOS, install the OpenMP runtime for XGBoost first:
+`brew install libomp`.
+
 ```bash
+git clone --branch main https://github.com/AkshayRevankarDev/acme-sports-buy-copilot.git
+cd acme-sports-buy-copilot
 python3.12 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-(cd frontend && npm install && npm run build)  # build the web app (not committed; rebuild after every pull)
+python -m pip install -r requirements-lock.txt
+python -m pip check
 ```
-Put the nine ACME CSVs from data v5 in `data/raw/` (client data is never committed), then:
-```bash
-uvicorn api.main:app --port 8000           # API and the built web app: open http://localhost:8000/ui
-```
-Other commands:
-```bash
-python scripts/run_plan.py                 # plan all runs, write outputs/
-(cd frontend && npm run dev)               # web app with live reload, http://localhost:5173 (API must be running)
-jupyter notebook notebooks/trend_analysis.ipynb  # the five trend analyses
-python scripts/build_worked_examples.py     # regenerate the worked examples
-pytest -m "not experimental"               # current core planning + forecast checks
-pytest -m experimental                     # optional prototypes; not current acceptance
-```
-The first load processes all 100 runs and may take a while; the automatic plan is cached in `outputs/`
-and rebuilt when engine code, configuration or input data changes. Saved decisions use a separate
-replay and never alter the cached automatic reference.
-The first optimizer/benchmark calculation replays five slider settings and may take 15–25 minutes on a laptop. Per-setting
-caches retain completed work; subsequent visits reuse the combined result. Historical comparisons exclude saved
-manual scenarios and explicitly disclose the supplied baseline's different purchase dates.
 
-On macOS, XGBoost also requires the OpenMP runtime (`brew install libomp`). Windows users can create
-the environment with `py -3.12 -m venv .venv` and activate `.venv\\Scripts\\activate` in Command Prompt
-or `.venv\\Scripts\\Activate.ps1` in PowerShell. Run `python -m pip check` after installing dependencies.
-The Forecast page's method selector changes the preview only; decision warnings use `forecast.model`.
+On Windows, use `py -3.12 -m venv .venv`, then activate with `.venv\Scripts\activate`
+in Command Prompt or `.venv\Scripts\Activate.ps1` in PowerShell. Continue using `python`
+for subsequent Python commands. The lock file pins the reference environment's project
+dependencies; other operating systems may install additional platform-specific dependencies.
+`requirements.txt` records supported ranges, rather than the exact reference versions.
+
+From the repository root, build the frontend using its committed lock file:
+
+```bash
+cd frontend
+npm ci
+npm run build
+cd ..
+```
+
+The frontend build is not committed. Rebuild after pulling frontend changes.
+
+## Obtain and verify the private data
+
+Obtain the matching V5 dataset through the authorized client/team channel; repository access
+alone does not provide the data. Place these nine CSVs directly in `data/raw/`:
+
+| File | Reference data rows |
+|---|---:|
+| `dim_factory_master.csv` | 6 |
+| `dim_factory_article_matrix.csv` | 240 |
+| `dim_article_master.csv` | 40 |
+| `dim_customer_master.csv` | 67 |
+| `fact_mrp_run_log.csv` | 100 |
+| `fact_purchase_requisitions.csv` | 25,141 |
+| `fact_factory_utilization.csv` | 600 |
+| `fact_sales_orders.csv` | 17,845 |
+| `fact_buy_plan_suggestions.csv` | 0 (header-only output template) |
+
+```bash
+python scripts/verify_inputs.py
+```
+
+Expected: **Input verification PASSED: all 9 CSV files match the reference hashes and row counts.**
+`data_manifest.json` contains filenames, SHA-256 hashes and row counts, not raw records.
+Even a newline/encoding change changes the hash. If verification fails, obtain the matching
+files or explicitly document a new data version; do not overwrite the manifest just to pass.
+
+## Reproduce the automatic plan
+
+From the repository root with the environment activated:
+
+```bash
+python scripts/reproduce_plan.py
+python -m pytest -m "not experimental"
+node frontend/tests/delayQuestion.test.mjs
+```
+
+The reproduction command uses a **fresh temporary planner cache**, processes all 100 runs,
+and writes to `outputs/reproduction/`. A fresh replay can take several minutes.
+It does not read or modify saved planner decisions.
+Expected terminal result: **Accounting: PASSED; rule violations: 0**. A failed check returns
+a nonzero exit code. Inspect these deliverables:
+
+| Output | Purpose |
+|---|---|
+| `fact_buy_plan_suggestions.csv` | Committed automatic purchase recommendations |
+| `buy_plan_lot_details.csv` | Lot decisions and explanations |
+| `pr_outcomes.csv` | Outcome for every PR |
+| `capacity_ledger.csv` | Reserved capacity by factory and production week |
+| `comparison_vs_as_is.csv` | Automatic-plan comparison with the supplied baseline |
+| `accounting_report.json` | Accounting and rule checks |
+| `config_used.yaml` | Exact planning configuration used |
+| `reproduction_info.json` | Git commit, working-tree status, Python/package versions, input hashes and check results |
+
+The current `main` branch changes over time. Use the **same recorded commit**, data hashes,
+configuration and dependencies when comparing results. A nonempty `working_tree_status` in
+the metadata means uncommitted changes were present. The test suite may take several minutes;
+client-data tests are skipped if the private inputs are absent, so skipped tests do not prove
+that the full client workflow passes. `python -m pytest -m experimental` runs deferred prototypes
+and is separate from current acceptance checks.
+
+### Reproduce the five notebook analyses
+
+Register the activated environment as a notebook kernel:
+
+```bash
+python -m ipykernel install --user --name acme-buy --display-name "ACME Buy Planner (Python 3.12)"
+cd notebooks
+jupyter notebook trend_analysis.ipynb
+```
+
+Choose **ACME Buy Planner (Python 3.12)**, restart the kernel, and run all cells from the top.
+Launch from `notebooks/`: the first cell adds its parent directory to Python's import path.
+Do not rely on saved outputs or variables from an earlier session. To execute a copy without
+changing the original notebook, run from `notebooks/` after generating the plan outputs:
+
+```bash
+jupyter nbconvert --to notebook --execute trend_analysis.ipynb --ExecutePreprocessor.kernel_name=acme-buy --ExecutePreprocessor.timeout=600 --output trend_analysis.executed.ipynb --output-dir ../outputs/reproduction
+```
+
+Return to the repository root with `cd ..` before running the commands below.
+
+## Start the app
+
+```bash
+python -m uvicorn api.main:app --port 8000
+```
+
+Open **http://localhost:8000/ui**; check **http://localhost:8000/health** for the API.
+Use HTTP, not HTTPS. Stop the server with **Ctrl+C**. In a second terminal, `cd frontend`
+and `npm run dev` starts live reload at http://localhost:5173 while the API runs on port 8000.
+
+The web app's saved manual decisions live in `outputs/overrides.json` and can change what
+teammates see. Keep that file for a manual-scenario demonstration. For a clean automatic-only
+UI demonstration, stop the API, **back up and move that file out of `outputs/`**, then restart.
+Restore it with the API stopped to recover the decisions. The reproduction command above
+already ignores this file; no reset is needed for the automatic-plan deliverables.
+
+The normal API caches its automatic plan in `outputs/`; manual decisions use a separate replay.
+Optimizer/benchmark calculations replay five settings and may take **15–25 minutes** on a cold
+laptop. Completed settings are cached. Historical comparisons exclude saved manual scenarios.
+To compare numerical results, also use the same selected run, slider weight, date range and
+simulation assumptions. Model preview choices do not change `forecast.model` decision warnings.
+
+### Randomness and external services
+
+- Delay simulation uses **20,000 draws per factory**, seed **7**, with the current defaults
+  in `config/thresholds.yaml`. Record any UI assumption changes with your result.
+- Tree/boosting forecast factories default to `random_state=0`; model, horizon and evaluation
+  settings are recorded in the configuration. Small floating-point differences can occur across platforms.
+- Optimizer time limits can produce different feasible solutions on different machines. Record
+  the weight and solver/fallback status; identical objective values or timing are not guaranteed.
+- **No OpenAI key is needed** for the core plan, forecasts, numerical simulations or mocked assistant tests.
+  Broader plain-English interpretation is optional; configure it below. Live model wording is not
+  guaranteed identical between requests, and complimentary API usage is not guaranteed by this code.
 
 ## Updating to the latest version
+
+With a clean working tree and the environment activated:
+
 ```bash
-git checkout main && git pull
-pip install -r requirements.txt
-(cd frontend && npm install && npm run build)  # without this, /ui keeps showing the previous build
+git switch main
+git pull --ff-only
+python -m pip install -r requirements-lock.txt
+python scripts/verify_inputs.py
+cd frontend
+npm ci
+npm run build
+cd ..
 ```
-Then restart `uvicorn` and hard-refresh the browser (Cmd+Shift+R on macOS, Ctrl+Shift+R on Windows).
-Check that `data/raw/` holds data v5 (25,141 requisitions in `fact_purchase_requisitions.csv`).
-`git log -1 --oneline` shows the version you are on; compare it with the latest commit on GitHub.
+
+Restart the API and hard-refresh the browser (Cmd+Shift+R on macOS, Ctrl+Shift+R on Windows).
+If Git reports local changes or divergent commits, preserve and reconcile them before updating;
+do not force-reset. `git log -1 --oneline` identifies your code version.
 
 ## Troubleshooting
+
 | Symptom | Fix |
 |---|---|
-| The web app looks out of date | Rebuild it (`npm run build` in `frontend/`), restart `uvicorn`, hard-refresh |
-| `/ui` shows "Not Found" | The web app has not been built yet: run `npm install && npm run build` in `frontend/` |
-| Numbers differ between teammates | Different data versions: everyone needs data v5 in `data/raw/` |
-| Port 8000 already in use | Another copy is running: stop it, or start on another port (`--port 8001`) |
+| App looks out of date, or `/ui` is missing | Run `npm ci` and `npm run build` in `frontend/`, restart the API and refresh |
+| Input verification fails | Obtain the exact reference V5 files; inspect filenames, hashes and row counts |
+| Results differ | Compare commit, input hashes, configuration, installed versions, saved decisions and page settings |
+| Notebook cannot import `engine` | Launch from `notebooks/` and select the registered project kernel |
+| XGBoost cannot load on macOS | Install OpenMP with `brew install libomp` |
+| Port 8000 is occupied | Stop the earlier server or use `--port 8001`; for frontend development also set `API_PROXY_TARGET=http://localhost:8001` in `frontend/.env` |
+| Invalid HTTP request | Open `http://localhost:8000/ui`, not `https://localhost:8000/ui` |
 
 ## Layout
 | Folder | Contents |

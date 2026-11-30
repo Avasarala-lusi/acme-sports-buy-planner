@@ -2,13 +2,15 @@
 
 React + TypeScript front end for the planning API (`api/main.py`).
 
+Requires Node.js 20+; see the root README for tested versions, locked dependency setup and input verification.
+
 ## Run in development
 Start the API from the project root, then the web app:
 ```bash
 uvicorn api.main:app --port 8000
 ```
 ```bash
-cd frontend && npm install && npm run dev
+cd frontend && npm ci && npm run dev
 ```
 Open http://localhost:5173. Calls to `/api/*` are proxied to the API on port 8000
 (override with `API_PROXY_TARGET` in `frontend/.env`).

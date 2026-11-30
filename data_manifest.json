@@ -1,0 +1,51 @@
+{
+  "dataset": "ACME client-supplied V5, local reference captured 2026-11-30",
+  "note": "Metadata only. Obtain the matching CSV files through the authorized team/client channel; the repository does not distribute them.",
+  "files": [
+    {
+      "filename": "dim_factory_master.csv",
+      "sha256": "fda3ddc98d60174aed0f51b4f0f42d5e8d4d6ccc34ea6a8061dc18c30656129e",
+      "rows": 6
+    },
+    {
+      "filename": "dim_factory_article_matrix.csv",
+      "sha256": "02fd1402616134b03f753a5dd0ee1f7aea821e4a6ff93851c840343fce965174",
+      "rows": 240
+    },
+    {
+      "filename": "dim_article_master.csv",
+      "sha256": "52322bfb6e3e50a05967590cd4fd1345456d3f81bc1d4668209ffe4b7259e833",
+      "rows": 40
+    },
+    {
+      "filename": "dim_customer_master.csv",
+      "sha256": "e17eb49c6882c0b4af68be3e07d8d31a32f596eccf7f78e69b737f91143a162f",
+      "rows": 67
+    },
+    {
+      "filename": "fact_mrp_run_log.csv",
+      "sha256": "54fa40e3ef33ff66b420b7821c9cdc97b0f9a49a3a93776cc785b5bac1554100",
+      "rows": 100
+    },
+    {
+      "filename": "fact_purchase_requisitions.csv",
+      "sha256": "e39cebbda8e548d17682ac996f2a0c83c0203cbf450653506b3764d58e90e708",
+      "rows": 25141
+    },
+    {
+      "filename": "fact_factory_utilization.csv",
+      "sha256": "005f721fe360cd1f8017e53a6ab69e4f53d6415cd9ac8176d04dc85edbf807bf",
+      "rows": 600
+    },
+    {
+      "filename": "fact_sales_orders.csv",
+      "sha256": "370f3b685d92939440f5376c0fdaed42f77c7b24ec167160a0374961e417cd8c",
+      "rows": 17845
+    },
+    {
+      "filename": "fact_buy_plan_suggestions.csv",
+      "sha256": "64c70c0c937b13122dbb9511b290b116756babcce56ecdd39f28239be5df88b9",
+      "rows": 0
+    }
+  ]
+}
