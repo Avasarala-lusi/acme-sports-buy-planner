@@ -105,14 +105,52 @@ Check that `data/raw/` holds data v5 (25,141 requisitions in `fact_purchase_requ
 Akshay Revankar · Lusi Zhang · Dilip Nallamasa
 
 
-## Plain-English production delay questions
+## Plain-English planning assistant
 
 Select the floating **Ask in plain English** assistant button at the bottom right
 of any page. The panel keeps your question and result when you close and reopen it. Example questions
 include “What if Vietnam is two weeks late?” and “Delay production at ACME-VN01
 by 14 days.” Review the factory, delay and selected run, then confirm the simulation.
-The feature supports one factory and 1–60 days. It matches supported phrases locally
-and uses the existing delivery-delay simulator. Questions with missing or unsupported
-details receive a clarification message. Changing the selected run clears the proposal.
+The assistant supports:
+- Production delay: “What if Vietnam is four days late?” (one factory, 1–60 days).
+- Customer hold: “What if we hold KEY-AMAZON?” (one matching account in the selected run).
+- Factory switch: “Switch lot FULL-LOT-ID to China.” (copy the exact lot ID; certification is checked).
+- Closure drill: “Close Vietnam from 2026-09-01 to 2026-10-31.” This prepares the historical drill; select Run drill on that page to start it.
+- Analysis navigation: “Show the forecast”, “Open plan coverage”, “Compare planners”, or “Show data checks”. Results are shown by the existing page, not invented by the assistant.
+
+Review and confirm each interpretation. Holds and switches open the existing preview with its separate Apply control. Nothing is bought, cancelled or saved by interpreting a question. Missing or ambiguous inputs prompt clarification. Changing the selected run clears the proposal. Familiar delay phrases work locally without an API key; other requests use OpenAI when configured. Customer names/IDs are resolved against local data; the customer directory is never sent to the model. A typed customer name is still part of the question sent to OpenAI.
 
 Run the phrase-matching tests with `node frontend/tests/delayQuestion.test.mjs`.
+
+
+## Private backend API settings
+
+A local `.env` file beside `requirements.txt` holds your API settings. Copy
+`.env.example` to `.env` on another laptop, then fill in `OPENAI_API_KEY` using
+a key from your enrolled OpenAI project. `OPENAI_PROJECT_ID` is optional and
+accepts the project ID (`proj_...`). Set `OPENAI_MODEL` to the exact model
+identifier used by the assistant. The example selects `gpt-6-luna`, a model listed
+in the complimentary-token offer at the time of this integration.
+
+The backend loads this file at startup, including when started from another
+directory. Existing terminal or hosting environment settings take priority.
+Restart the backend after changing the file. Git ignores `.env` and local
+variants such as `.env.local`; `.env.example` contains blank placeholders
+and can be committed.
+
+For unfamiliar wording, the frontend calls `POST /ask/interpret`. The backend sends
+the question, instructions, and available factory IDs/countries to OpenAI's Responses
+API. Client tables, requests, sales values and simulation results stay in the backend.
+Anything the user types into the question is sent as part of that request. Supported
+phrases still work locally without an API call. Interpretations always require
+planner confirmation before a simulation runs.
+
+Use a key created inside the project enrolled in input/output sharing. The backend
+passes `OPENAI_PROJECT_ID` as the project header when provided. Enrollment and
+complimentary allowance are managed by OpenAI. This code cannot verify eligibility
+or remaining allowance, and exceeding that allowance may incur charges. API errors
+receive no automatic retries, and each interpretation caps output at 500 tokens.
+The app does not automatically switch models.
+
+Run mocked integration tests with `pytest -q tests/test_plain_english.py`.
+These tests make no paid API calls.

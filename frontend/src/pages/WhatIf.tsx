@@ -51,13 +51,13 @@ function Layout2({ controls, children }: { controls: React.ReactNode; children: 
   );
 }
 
-function HoldScenario({ runId, draft }: { runId: string; draft: boolean }) {
+export function HoldScenario({ runId, draft, initialCustomer }: { runId: string; draft: boolean; initialCustomer?: string }) {
   const qc = useQueryClient();
   const customers = useQuery({ queryKey: ["customers", runId], queryFn: () => api.customers(runId) });
   const overrides = useQuery({ queryKey: ["overrides", runId], queryFn: () => api.overrides(runId) });
-  const [customer, setCustomer] = useState("");
+  const [customer, setCustomer] = useState(initialCustomer ?? "");
   useEffect(() => {
-    if (customers.data?.length && !customers.data.some((c) => c.customer_id === customer)) setCustomer(customers.data[0].customer_id);
+    if (customers.data?.length && !customer) setCustomer(customers.data[0].customer_id);
   }, [customers.data, customer]);
 
   const held = overrides.data?.held_customers.includes(customer) ?? false;
@@ -78,6 +78,7 @@ function HoldScenario({ runId, draft }: { runId: string; draft: boolean }) {
     <Layout2 controls={
       <>
         <Select label="Customer" value={customer} onChange={(e) => setCustomer(e.target.value)}>
+          {customer && !(customers.data ?? []).some(c => c.customer_id === customer) && <option value={customer}>{customer}</option>}
           {(customers.data ?? []).map((c) => (
             <option key={c.customer_id} value={c.customer_id}>
               {c.name ? `${c.name} (${c.customer_id})` : c.customer_id}{c.credit_rating ? ` · rating ${c.credit_rating}` : ""} · {c.n_prs} requisitions
@@ -196,14 +197,14 @@ export function DelayScenario({ runId, lots, initial }: { runId: string; lots: L
   );
 }
 
-function SwapScenario({ runId, lots, draft }: { runId: string; lots: Lot[]; draft: boolean }) {
+export function SwapScenario({ runId, lots, draft, initial }: { runId: string; lots: Lot[]; draft: boolean; initial?: { lot_id: string; factory: string } }) {
   const qc = useQueryClient();
   const factoriesQ = useQuery({ queryKey: ["factories"], queryFn: api.factories, staleTime: Infinity });
-  const [lotId, setLotId] = useState(lots[0]?.lot_id ?? "");
-  const lot = lots.find((l) => l.lot_id === lotId) ?? lots[0];
+  const [lotId, setLotId] = useState(initial?.lot_id ?? lots[0]?.lot_id ?? "");
+  const lot = lots.find((l) => l.lot_id === lotId);
   const options = (factoriesQ.data ?? []).map((f) => f.factory_id).filter((f) => f !== lot?.assigned_factory);
   const certified = lot?.certified_factories ?? [];
-  const [target, setTarget] = useState("");
+  const [target, setTarget] = useState(initial?.factory ?? "");
   useEffect(() => {
     const firstCertified = options.find((f) => certified.includes(f)) ?? options[0] ?? "";
     if (!options.includes(target)) setTarget(firstCertified);
@@ -219,7 +220,7 @@ function SwapScenario({ runId, lots, draft }: { runId: string; lots: Lot[]; draf
     onSuccess: () => qc.invalidateQueries(),
   });
 
-  if (!lot) return <Empty title="No lots this week" />;
+  if (!lot) return <Empty title={lots.length ? "Selected lot is no longer in this run. Reopen the scenario for a current lot." : "No lots this week"} />;
   const r = result.data;
   return (
     <Layout2 controls={

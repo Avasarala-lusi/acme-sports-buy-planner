@@ -16,7 +16,8 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from dotenv import load_dotenv
 
 from engine import benchmark, data_health, drill, forecast, impact, pull_forward, risk
 from engine.calendar import window_label
@@ -29,6 +30,7 @@ from engine.settings_info import settings_items, thresholds
 from sim import scenarios
 
 ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env", override=False)
 app = FastAPI(title="Acme Sports Buy Planner API", version="0.3.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
@@ -269,6 +271,8 @@ def run_customers(run_id: str):
     p = planner()
     lots = p.run_result(run_id).lots
     ids = lots["pr_ids"].str.split(",").explode() if len(lots) else pd.Series(dtype=str, index=[])
+    ids = ids.dropna().astype(str).str.strip()
+    ids = ids[ids.ne("")].drop_duplicates()
     if ids.empty:
         return []
     counts = p.prs.loc[ids, "customer_id"].dropna().value_counts()
@@ -290,6 +294,27 @@ def lot_requisitions(run_id: str, lot_id: str):
                                     "customer_id", "nsv"]].reset_index(drop=True)
     out["inventory_exposure_days"] = (lots.loc[lot_id,"suggested_rdd"]-out["rdd_original"]).dt.days
     return _records(out)
+
+
+# ------------------------------------------------------------------ plain-English interpretation
+class AskQuestion(BaseModel):
+    run_id: str
+    question: str = Field(min_length=1, max_length=300)
+
+
+@app.post("/ask/interpret")
+def interpret_planner_question(body: AskQuestion):
+    from api.plain_english import InterpretationError, interpret_question
+    _check_run(body.run_id)
+    if not body.question.strip():
+        raise HTTPException(422, "Enter a question.")
+    p = automatic_planner()
+    factories = [{"factory_id": factory, "country": str(row["country"])}
+                 for factory, row in p.factories.iterrows()]
+    try:
+        return interpret_question(body.question.strip(), factories)
+    except InterpretationError as exc:
+        raise HTTPException(503, str(exc)) from None
 
 
 # ------------------------------------------------------------------ what-if

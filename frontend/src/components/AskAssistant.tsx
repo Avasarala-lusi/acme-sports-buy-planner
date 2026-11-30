@@ -30,7 +30,7 @@ export function AskAssistant() {
         <Bot size={24} className="shrink-0 text-accent" />
         <div className="min-w-0 flex-1">
           <h2 id="ask-assistant-title" className="font-semibold">Ask in plain English</h2>
-          <p className="text-xs text-muted">Test a production delay for the selected run</p>
+          <p className="text-xs text-muted">Preview a change or open a planning analysis</p>
         </div>
         <button ref={close} aria-label="Close assistant"
           className="rounded-lg p-2 text-muted hover:bg-sidebar focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"

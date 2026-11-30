@@ -26,11 +26,15 @@ export function DrillProvider({ children }: { children: ReactNode }) {
   return <DrillSession.Provider value={session}>{children}</DrillSession.Provider>;
 }
 
-export function Drill() {
-  const factories = useQuery({ queryKey: ["factories"], queryFn: api.factories, staleTime: Infinity });
+export function useDrill() {
   const session = useContext(DrillSession);
   if (!session) throw new Error("DrillProvider is required");
-  const { inputs, setInputs, run } = session;
+  return session;
+}
+
+export function Drill() {
+  const factories = useQuery({ queryKey: ["factories"], queryFn: api.factories, staleTime: Infinity });
+  const { inputs, setInputs, run } = useDrill();
   const { factory, start, end, weight } = inputs;
   const r = run.data;
   const change = (before: number, after: number) => `${after > before ? "+" : ""}${int(after - before)}`;
