@@ -1,3 +1,7 @@
+> **Archived reference — moved November 30, 2026.**
+> This file is historical material or an uncompleted template, not the current release contract.
+> Use the [current documentation index](../../README.md). Original wording and results follow unchanged.
+
 # Current core planning and forecast release
 
 October 30, 2026, supplemented November 5 by [rolling optimizer/benchmark release](optimizer_benchmark_release.md).

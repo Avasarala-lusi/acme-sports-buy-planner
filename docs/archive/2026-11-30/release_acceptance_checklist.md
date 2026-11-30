@@ -1,3 +1,7 @@
+> **Archived reference — moved November 30, 2026.**
+> This file is historical material or an uncompleted template, not the current release contract.
+> Use the [current documentation index](../../README.md). Original wording and results follow unchanged.
+
 # Release Acceptance Checklist
 
 Status: Not executed

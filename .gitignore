@@ -34,3 +34,6 @@ frontend/.vite/
 frontend/*.tsbuildinfo
 
 docs/client_rule_updates.md
+
+# Local-only historical client-rule notes (moved during documentation cleanup)
+docs/archive/2026-11-30/client_rule_updates.md

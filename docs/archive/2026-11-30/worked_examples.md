@@ -1,3 +1,7 @@
+> **Archived reference — moved November 30, 2026.**
+> This file is historical material or an uncompleted template, not the current release contract.
+> Use the [current documentation index](../../README.md). Original wording and results follow unchanged.
+
 # Worked examples: MRP-WK020 (14 Dec 2025)
 
 > Historical examples from the prior calendar and capacity model. Regenerate before reuse.

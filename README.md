@@ -17,24 +17,38 @@ supply-chain challenge: weekly visibility, MID/EOM purchases. Runs on the client
 - **Demand and load forecast:** 17-week intake estimates with explicit fallback/range status; saved-decision load and four-window pressure warnings beside purchase decisions. Eight methods run under past-only tests with a separate final period. Forecasts do not create purchases or reserve capacity.
 - **Plan coverage:** simulated on-time, late and unbought demand by market, product line, article, factory and customer. Report these together; this page does not present an assumed $21/unit loss.
 - **Trend notebook** (`notebooks/trend_analysis.ipynb`): the five required analyses over 100 weeks: seasonal demand, factory utilisation and backup triggers, pull-forward opportunities, forecast vs confirmed-order coverage, and sales value by market and credit rating.
-- **Validation:** complete accounting, rule-violation checks, hand-checked scenarios, comparison with the as-is plan and evaluation against the client's baseline.
-- **Documentation:** `docs/technical_documentation.md`; hand-checkable calculations in `docs/worked_examples.md`;
-  planning terms in `docs/glossary.md`; capacity review checklist in `docs/capacity_validation_checklist.md`.
+- **Validation:** accounting and rule checks, automated scenario coverage, and baseline evaluation. See the [validation report](docs/validation_report.md) for recorded results and manual acceptance checks still pending.
+- **Documentation:** start with the [documentation index](docs/README.md): current system design, planner instructions, rules/decisions and validation evidence. Older examples and releases are clearly archived.
 
-## Roadmap
+## Planning comparisons and simulations
 
-Current rule configuration: `config/thresholds.yaml`; explanations: `docs/technical_documentation.md`. Old worked examples and
-numeric comparisons must be regenerated before reuse. `suggested_rdd` is the single proposed arrival date.
+Current rule configuration: [config/thresholds.yaml](config/thresholds.yaml); policy status: [rules and decisions](docs/rules_and_decisions.md). Archived examples and numerical comparisons are historical and must be reviewed or regenerated before reuse. `suggested_rdd` is the single proposed arrival date.
 
 Cost/service planning and planner benchmark use a read-only chronological replay: client priority and quantity/
 capacity checks come before cost versus planned on-time service. They compare the full eligible population,
 with earlier-period setting selection and separately reported later results. They do not change saved purchases.
-See [optimizer/benchmark release details](docs/optimizer_benchmark_release.md).
+See [current technical documentation](docs/technical_documentation.md#6-optimizer-and-benchmark) and the [validation report](docs/validation_report.md) for scope and dated evidence.
 
 Under **Optimise**, **Delay simulation** reports the estimated on-time share under adjustable
-early/late lead-time assumptions for purchases in the automatic plan. These are simulated estimates, not measured delivery probabilities. **Disruption drill** compares the rule engine and rolling optimizer with and
+early/late lead-time assumptions for purchases in the automatic plan. These are simulated estimates, not measured
+delivery probabilities. **Disruption drill** compares the rule engine and rolling optimizer with and
 without a factory closure. Each closed weekday removes one fifth of the affected week's capacity. A new
 drill replays the supplied history and can take several minutes. Data-health extensions remain disabled.
+
+## Documentation
+
+Start with the [documentation index](docs/README.md), then choose the guide you need:
+
+| Guide | Contents |
+|---|---|
+| [Technical documentation](docs/technical_documentation.md) | Architecture, planning workflow, forecasts, optimizer and limitations |
+| [Planner user guide](docs/planner_user_guide.md) | Pages, review decisions, scenarios, assistant and exports |
+| [Rules and decisions](docs/rules_and_decisions.md) | Client requirements, team defaults and remaining policy choices |
+| [Validation report](docs/validation_report.md) | Executed checks, evidence, dated results and pending acceptance work |
+
+Earlier releases, worked examples and original checklists are preserved in the [archive](docs/archive/README.md).
+They are not current instructions. A feature being implemented does not mean every acceptance check has passed.
+Setup and reproducibility commands are maintained below rather than duplicated across the guides.
 
 ## Set up from a fresh clone
 
@@ -226,7 +240,7 @@ do not force-reset. `git log -1 --oneline` identifies your code version.
 | `notebooks/` | trend analysis notebook (five analyses) |
 | `scripts/` | command-line runner and worked-examples generator |
 | `tests/` | pytest suite |
-| `docs/` | technical documentation, worked examples, glossary, capacity checklist |
+| `docs/` | four maintained guides, an index and clearly separated historical archives |
 | `data/raw/`, `outputs/` | local only, not committed |
 
 ## Team
