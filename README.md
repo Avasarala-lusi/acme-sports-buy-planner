@@ -43,8 +43,8 @@ Start with the [documentation index](docs/README.md), then choose the guide you 
 |---|---|
 | [Technical documentation](docs/technical_documentation.md) | Architecture, planning workflow, forecasts, optimizer and limitations |
 | [Planner user guide](docs/planner_user_guide.md) | Pages, review decisions, scenarios, assistant and exports |
-| [Rules and decisions](docs/rules_and_decisions.md) | Client requirements, team defaults and remaining policy choices |
-| [Validation report](docs/validation_report.md) | Executed checks, evidence, dated results and pending acceptance work |
+| [Rules and decisions](docs/rules_and_decisions.md) | Final business rules and planning decisions |
+| [Validation report](docs/validation_report.md) | Completed checks and recorded validation results |
 
 Earlier releases, worked examples and original checklists are preserved in the [archive](docs/archive/README.md).
 They are not current instructions. A feature being implemented does not mean every acceptance check has passed.

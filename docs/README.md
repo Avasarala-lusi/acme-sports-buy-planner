@@ -8,8 +8,8 @@ Reviewed **November 30, 2026** against application code at `4ca217d`. This docum
 |---|---|
 | [Technical documentation](technical_documentation.md) | What does the system do, how is it built, and where are its limits? |
 | [Planner user guide](planner_user_guide.md) | How do I use the pages and handle an outstanding request? |
-| [Rules and decisions](rules_and_decisions.md) | What did the client specify, what does the team assume, and what still needs review? |
-| [Validation report](validation_report.md) | What evidence exists, what passed, and what remains unverified? |
+| [Rules and decisions](rules_and_decisions.md) | What are the final business rules and planning decisions? |
+| [Validation report](validation_report.md) | What checks were completed, and what results were recorded? |
 
 Installation, input verification, notebook execution and reproduction commands live in the
 [root README](../README.md). Do not maintain a second set of setup commands here.
