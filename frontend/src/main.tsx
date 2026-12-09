@@ -13,7 +13,6 @@ import { WhatIf } from "./pages/WhatIf";
 import { PullForward } from "./pages/PullForward";
 import { Export } from "./pages/Export";
 import { Checks } from "./pages/Checks";
-import { Planned } from "./pages/Planned";
 import { Ask } from "./pages/Ask";
 import { Impact } from "./pages/Impact";
 import { Risk } from "./pages/Risk";
@@ -57,7 +56,6 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
               <Route path="data-health" element={<Suspense fallback={<Loading />}><DataHealth /></Suspense>} />
               <Route path="export" element={<Export />} />
               <Route path="checks" element={<Checks />} />
-              <Route path="planned" element={<Planned />} />
             </Route>
           </Routes>
         </HashRouter>

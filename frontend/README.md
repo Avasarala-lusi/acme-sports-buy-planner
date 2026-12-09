@@ -27,7 +27,7 @@ The API serves the built app at http://localhost:8000/ui (the root URL redirects
 | `src/api/types.ts` | Response shapes returned by the API |
 | `src/api/client.ts` | One function per API endpoint |
 | `src/components/` | Layout, table, drawer and shared UI elements |
-| `src/pages/` | Buy plan, Test a change, Pull-forward, Capacity, Export, Data & checks, Planned capabilities |
+| `src/pages/` | Buy plan, Test a change, Pull-forward, Capacity, Export, Data & checks |
 | `src/lib/` | Formatting helpers and the selected-run state |
 
 Planned capabilities are switched on through the API's `/features` endpoint as they are delivered.

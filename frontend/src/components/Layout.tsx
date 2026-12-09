@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity, BarChart3, Gauge, HeartPulse, SlidersHorizontal, Trophy, TrendingUp, CalendarClock, Globe2, ChevronLeft, ChevronRight, ClipboardCheck, Download, FlaskConical, Layers, ListChecks,
-  Monitor, Moon, RotateCcw, Search, ShoppingCart, Sparkles, Sun,
+  Monitor, Moon, RotateCcw, Search, ShoppingCart, Sun,
 } from "lucide-react";
 import { api } from "../api/client";
 import { useRun } from "../lib/run";
@@ -29,7 +29,7 @@ const nav = [
   { to: "/checks", label: "Data & checks", icon: ClipboardCheck },
   { to: "/data-health", label: "Data health", icon: HeartPulse },
 ];
-const pages = [...nav.map(({ to, label }) => ({ to, label })), { to: "/planned", label: "Capabilities" }, { to: "/ask", label: "Ask in plain English" }];
+const pages = [...nav.map(({ to, label }) => ({ to, label })), { to: "/ask", label: "Ask in plain English" }];
 const hints: Record<string, string> = {
   "/": "what to buy, from which factory, and why",
   "/what-if": "test a hold, delay or factory switch on a copy",
@@ -45,9 +45,8 @@ const hints: Record<string, string> = {
   "/drill": "close a factory and compare how the plans respond",
   "/benchmark": "rules, optimiser and today's assignments, season by season",
   "/data-health": "unusual records in each data load",
-  "/planned": "what comes next",
 };
-const icons: Record<string, typeof ListChecks> = Object.fromEntries([...nav.map((n) => [n.to, n.icon]), ["/planned", Sparkles]]);
+const icons: Record<string, typeof ListChecks> = Object.fromEntries(nav.map((n) => [n.to, n.icon]));
 
 function NavItem({ to, label, icon: Icon, end }: { to: string; label: string; icon: typeof ListChecks; end?: boolean }) {
   return (
@@ -140,13 +139,6 @@ export function Layout() {
           {nav.slice(6, 11).filter(visiblePage).map((n) => <NavItem key={n.to} {...n} />)}
           <div className="px-2.5 pb-1 pt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">Deliver</div>
           {nav.slice(11).filter(visiblePage).map((n) => <NavItem key={n.to} {...n} />)}
-          <div className="px-2.5 pb-1 pt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">Labs</div>
-          <NavLink to="/planned"
-            className={({ isActive }) => cx("flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] transition",
-              isActive ? "bg-sidebar font-medium text-ink" : "text-muted hover:bg-sidebar/60 hover:text-ink")}>
-            <Sparkles size={15} className="text-faint" /> Capabilities
-            <span className="ml-auto rounded bg-manual-soft px-1.5 font-mono text-[10px] text-manual">upcoming</span>
-          </NavLink>
         </nav>
 
         {plan && plan.manual_changes > 0 && (
