@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 
-from engine import benchmark, data_health, drill, forecast, impact, pull_forward, risk
+from engine import benchmark, drill, forecast, impact, pull_forward, risk
 from engine.calendar import window_label
 from engine.accounting import accounting_report, rule_violations
 from engine.metrics import baseline_evaluation, comparison_table
@@ -31,7 +31,7 @@ from sim import scenarios
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env", override=False)
-app = FastAPI(title="Acme Sports Buy Planner API", version="0.3.0")
+app = FastAPI(title="Acme Sports Buy Planner API", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
 
@@ -172,14 +172,8 @@ def data_issues():
 @app.get("/features")
 def features():
     cfg = automatic_planner().cfg.get("features", {})
-    experimental = cfg.get("experimental", False)
-    return {"forecast": True, "risk": cfg.get("risk", False), "optimizer": cfg.get("optimizer", False), "drill": cfg.get("drill", False),
-            "benchmark": cfg.get("benchmark", False), "ask": True, "data_health": experimental}
-
-
-def _require_experimental():
-    if not automatic_planner().cfg.get("features", {}).get("experimental", False):
-        raise HTTPException(409, "Upcoming feature: excluded from the current core planning release")
+    return {"forecast": True, "risk": cfg.get("risk", False), "optimizer": cfg.get("optimizer", False),
+            "drill": cfg.get("drill", False), "benchmark": cfg.get("benchmark", False), "ask": True}
 
 
 def _checks():
@@ -235,7 +229,6 @@ def _trend():
     for run_id in p.buying_runs():
         r = p.run_result(run_id)
         k = _kpis(r.lots, r.outcomes)
-        from engine.calendar import window_label
         rows.append({"run_id": run_id, "buying_window": window_label(r.buy_date), **k})
     return rows
 
@@ -611,20 +604,6 @@ def drill_view(d: Drill):
             return _drill(d.factory, d.start, d.end, d.weight)
     except ValueError as e:
         raise HTTPException(400, str(e))
-
-
-@lru_cache(maxsize=128)
-def _health(run_id: str | None):
-    return _json(data_health.health_report(automatic_planner(), run_id))
-
-
-@app.get("/data-health")
-def data_health_view(run_id: str | None = None):
-    """Unusual records in each run's data load, before they affect the plan."""
-    _require_experimental()
-    if run_id is not None:
-        _check_run(run_id)
-    return _health(run_id)
 
 
 @app.get("/export/{run_id}")

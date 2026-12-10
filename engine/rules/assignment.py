@@ -1,27 +1,22 @@
-"""Factory certification and capacity routing (spec section 3).
+"""Factory certification and capacity routing.
 
 Loads are projected: each factory's utilisation over the lot's production weeks *including the lot*.
 A lot stays on its primary while the projected load is below the threshold, otherwise it goes to a
-certified backup below the threshold. If neither is below the threshold, the less-loaded option is used
-only while it stays within the hard limit; beyond that the lot is either sent for planner review or,
-for every article including last-chance, retained for planner review. No policy waives the hard ceiling.
+certified backup below the threshold. If no certified option is below the threshold, the least-loaded
+option is used only while it stays within the hard capacity limit; beyond that the lot is retained
+for planner review. No policy waives the hard ceiling.
 """
 from dataclasses import dataclass, field
 
-OK = "ok"                         # below the threshold
-ABOVE_THRESHOLD = "above_threshold"  # at or above the threshold but within the hard limit
-OVER_LAST_CHANCE = "over_capacity_last_chance"
-OVER_CAPACITY = "over_capacity"   # only with when_no_capacity: buy_with_warning
-REVIEW = "review"                 # not bought: needs a planner decision
+OK = "ok"                            # below the routing threshold
+ABOVE_THRESHOLD = "above_threshold"  # at or above the threshold, within the hard limit
+REVIEW = "review"                    # not bought automatically: requires planner review
 
 STATUS_LABELS = {
     OK: "Within capacity",
     ABOVE_THRESHOLD: "Above threshold, within capacity",
-    OVER_LAST_CHANCE: "Over capacity (last chance)",
-    OVER_CAPACITY: "Over capacity",
     REVIEW: "Needs planner review",
 }
-POLICIES = ("planner_review", "buy_with_warning")
 
 
 @dataclass
@@ -60,8 +55,8 @@ def choose_from_chain(primary: str, chain: list[str], certified: set[str], loads
     """
     if primary not in certified:
         raise ValueError(f"primary factory {primary} is not certified for this article")
-    if no_capacity_policy not in POLICIES:
-        raise ValueError(f"unknown policy {no_capacity_policy}")
+    if no_capacity_policy != "planner_review":
+        raise ValueError(f"unsupported no-capacity policy {no_capacity_policy}: hard ceiling cannot be waived")
 
     load_primary = loads[primary]
     if load_primary < threshold_pct:

@@ -4,7 +4,7 @@ import pytest
 
 from engine.capacity import CapacityLedger
 from engine.drill import run_drill
-from tests.test_client_clarifications import small_planner
+from tests.conftest import small_planner
 
 
 def test_partial_closure_reduces_weekly_capacity_by_closed_weekdays():

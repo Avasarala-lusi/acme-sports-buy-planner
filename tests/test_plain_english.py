@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api import main, plain_english
-from tests.test_client_clarifications import small_planner
+from tests.conftest import small_planner
 
 
 HTTP_CLIENT = httpx.Client

@@ -1,4 +1,4 @@
-"""Capacity-driven pull-forward analysis (spec section 3.3).
+"""Capacity-driven pull-forward analysis.
 
 For a run, project each factory's weekly load over the next buying windows: the run's capacity
 ledger (committed lots, plus the run's draft lots in a draft week) and the open demand not yet bought,

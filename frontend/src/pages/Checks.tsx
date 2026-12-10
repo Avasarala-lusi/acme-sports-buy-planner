@@ -36,7 +36,7 @@ export function Checks() {
 
   return (
     <>
-      <PageHeader eyebrow="Validation" title="Data & checks" subtitle="Validation across all 100 runs, settings to confirm, and data findings." />
+      <PageHeader eyebrow="Validation" title="Data & checks" subtitle="Validation across all 100 runs, active planning settings, and input data findings." />
       <div className="mb-6 grid gap-3 md:grid-cols-3">
         <Stat label="Complete accounting" value={c.passed ? "Passed" : "Failed"} tone={c.passed ? "good" : "bad"} />
         <Stat label="Requisitions accounted for" value={`${int(c.prs_seen)} · ${int(c.units_seen)} units`} />
@@ -68,18 +68,18 @@ export function Checks() {
         </Card>
       </div>
 
-      <SectionTitle>Settings to confirm with the client</SectionTitle>
+      <SectionTitle>Active planning settings</SectionTitle>
       <Card className="mb-6 overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-sidebar text-xs text-muted">
-            <tr><th className="px-4 py-2 text-left font-medium">Topic</th><th className="px-4 py-2 text-left font-medium">Current setting</th><th className="px-4 py-2 text-left font-medium">Status</th></tr>
+            <tr><th className="px-4 py-2 text-left font-medium">Topic</th><th className="px-4 py-2 text-left font-medium">Current setting</th><th className="px-4 py-2 text-left font-medium">Mode</th></tr>
           </thead>
           <tbody>
             {(settings.data?.items ?? []).map((s) => (
               <tr key={s.topic} className="border-t border-line">
                 <td className="px-4 py-2 font-medium">{s.topic}</td>
                 <td className="px-4 py-2">{s.setting}</td>
-                <td className="px-4 py-2">{s.status.startsWith("Client") ? <Badge tone="good">{s.status}</Badge> : <Badge tone="warn">{s.status}</Badge>}</td>
+                <td className="px-4 py-2">{s.status === "Active" ? <Badge tone="good">{s.status}</Badge> : <Badge tone="info">{s.status}</Badge>}</td>
               </tr>
             ))}
           </tbody>
@@ -119,7 +119,7 @@ export function Checks() {
       </div>
 
       <div className="mt-6">
-        <SectionTitle hint="Same requisitions and units as our plan buys">Evaluation against the client's baseline</SectionTitle>
+        <SectionTitle hint="Same requisitions and units as our plan buys">Evaluation against the reference baseline</SectionTitle>
         <Card className="overflow-hidden">
           <table className="w-full text-sm">
             <thead className="bg-sidebar text-xs text-muted">
@@ -139,7 +139,7 @@ export function Checks() {
             </tbody>
           </table>
           <div className="border-t border-line px-4 py-2.5 text-xs text-faint">
-            Baseline = the factory assignments recorded in fact_purchase_requisitions (client decision), on the same requisitions.
+            Baseline = the supplied factory assignments recorded in fact_purchase_requisitions, evaluated on the same requisitions.
           </div>
         </Card>
       </div>

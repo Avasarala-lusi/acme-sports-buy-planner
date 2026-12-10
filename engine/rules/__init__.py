@@ -1,4 +1,4 @@
-"""Spec section 4 rule cascade, one module per rule.
+"""Buy-plan rule cascade, one module per rule.
 
 Order used by the planner:
   Rule 5 wholesale exclusion -> Rule 6 last chance -> Rule 1 purchase window

@@ -1,6 +1,6 @@
 """Load and validate the nine ACME CSV tables.
 
-Validation reports problems instead of raising, so the app can show a data-health panel.
+Validation records input findings instead of raising, so they can be reviewed in the Data & checks view.
 """
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -61,7 +61,7 @@ def load_data(raw_dir: Path | str | None = None) -> AcmeData:
             df[col] = pd.to_datetime(df[col])
         tables[name] = df
 
-    # channel_id is stored as 1/2 in the CSV; the spec calls it CHAR(2) "01"/"02".
+    # Normalize integer channel IDs (1/2) to zero-padded two-character strings ("01"/"02").
     tables["prs"]["channel_id"] = tables["prs"]["channel_id"].astype(int).map("{:02d}".format)
 
     data = AcmeData(tables)
@@ -94,8 +94,8 @@ def validate(data: AcmeData) -> list[str]:
     over = (data.utilization["utilization_pct"] > 100).sum()
     if over:
         issues.append(f"utilization: {over} of {len(data.utilization)} factory-weeks above 100% capacity "
-                      f"(max {data.utilization['utilization_pct'].max():,.0f}%); under client review, "
-                      "the planner uses its own rolling ledger instead")
+                      f"(max {data.utilization['utilization_pct'].max():,.0f}%); "
+                      "the planner uses its own rolling capacity ledger instead")
 
     so, customers = data.sales_orders, data.customers
     known = set(customers["customer_id"])
@@ -118,7 +118,7 @@ def validate(data: AcmeData) -> list[str]:
 
     issues += _backup_findings(data)
 
-    # a customer may serve several markets (data v5 'markets', e.g. MX|US)
+    # A customer may serve multiple markets (pipe-separated in 'markets', e.g. MX|US).
     served = customers.set_index("customer_id")
     served = (served["markets"] if "markets" in served else served["market"]).astype(str).str.split("|")
     orders = so.merge(prs[["pr_id", "market_destination"]].rename(columns={"market_destination": "dest"}), on="pr_id")
@@ -158,5 +158,5 @@ def _backup_findings(data: AcmeData) -> list[str]:
     differ = (arts["backup_factory"] != arts["factory_level_backup"]).sum()
     if differ:
         issues.append(f"articles: article-level and factory-level backups differ for {differ} of "
-                      f"{len(arts)} articles; which one is used is the backup_source setting (open question)")
+                      f"{len(arts)} articles; active routing follows the configured backup_source setting")
     return issues

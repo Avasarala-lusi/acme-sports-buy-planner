@@ -1,8 +1,8 @@
 """Buying windows and production weeks.
 
-MID/EOM mapping is configurable and provisional. Formal purchases require a matching
-run-log PO date; other weekly runs preview the next window. The earlier once-monthly
-calendar remains an explicit compatibility option, not the default.
+Uses a configurable semi-monthly MID/EOM buying calendar. Formal purchases require a matching
+run-log PO date; intermediate weekly runs preview the next window. A monthly calendar mode
+remains configurable via `buying_window.frequency`.
 """
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -37,9 +37,9 @@ class BuyingCalendar:
     def dates_in_month(self, year: int, month: int) -> list[date]:
         if self.frequency == "monthly":
             return [self.window_in_month(year, month)]
-        # Configurable assumption pending client confirmation: last PO weekday on/before
-        # MID cutoff, and last PO weekday of the month. No calendar date is a purchase
-        # unless a matching run is present (Planner.window_run).
+        # Semi-monthly MID/EOM schedule: latest PO weekday on/before mid_cutoff_day
+        # and last PO weekday of the month. A date commits purchases only when a
+        # matching MRP run exists (Planner.window_run).
         dates = [date(year, month, self.mid_cutoff_day), date(year, month, monthrange(year, month)[1])]
         return [d - timedelta(days=(d.weekday() - self.po_weekday) % 7) for d in dates]
 

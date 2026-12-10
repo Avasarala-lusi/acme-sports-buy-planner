@@ -35,7 +35,7 @@ export function PullForward() {
 
   return (
     <>
-      <PageHeader eyebrow="Spec 3.3 · capacity-driven" title="Pull-forward"
+      <PageHeader eyebrow="Capacity-driven" title="Pull-forward"
         subtitle={`Projected load for the next buying windows: planned lots plus open demand at its primary factory. A window whose busiest week reaches ${threshold}% gets recommendations, each tested together with the ones before it.`} />
 
       <SectionTitle hint="Busiest week in each window (average across its weeks below)">Factory load by buying window</SectionTitle>

@@ -5,8 +5,8 @@ an assumed-known buying-stage calendar. All eight methods share the same live/ba
 A model's own past forecast errors calibrate its nominal range; missing history and fit failures
 are explicit fallbacks. SARIMAX is AR(1) with stage regressors, not a fitted annual seasonal term.
 
-The 17-week intake horizon is a team evaluation choice, separate from the four semi-monthly
-load windows. Projected production cannot start before predicted PR intake. Future article-master
+The 17-week intake horizon is separate from the four semi-monthly load windows.
+Projected production cannot start before predicted PR intake. Future article-master
 lead times and past eligible article mix estimate manufacturing duration. Known-open and forecast
 load is unconstrained pressure, not capacity reservations. Saved planner decisions supply the
 committed load. A proposal warning counts a lot once and does not mutate commitments.
@@ -236,7 +236,7 @@ def predict_model(series, origin, horizon, model, train=None, targets=False):
 
 
 def seasonality_tests(planner: Planner) -> dict:
-    """Evidence that weekly demand is seasonal (client asked to prove it before choosing a method).
+    """Statistical checks for weekly demand seasonality across the supplied history.
 
     - Seasonal strength from an STL decomposition with a 52-week period (Hyndman's F_s). Indicative only: with fewer
       than two full cycles in 100 weeks, STL can fit most of the series into the seasonal part.
@@ -404,7 +404,7 @@ def _load_ledgers(planner: Planner, run_id: str, intake: pd.DataFrame | None = N
             release = row.date + pd.Timedelta(weeks=lag)
             window = max(pd.Timestamp(planner.calendar.on_or_before(release)),
                          pd.Timestamp(planner.calendar.on_or_after(row.date)), first_window)
-            start = window  # client: production starts on the PO execution date of the buying window
+            start = window  # production starts on the PO execution date of the buying window
             p50.add(row.factory, start, mfg[row.factory], row.p50 * share)
             p90.add(row.factory, start, mfg[row.factory], row.p90 * share)
             components.append({"factory": row.factory, "intake_date": row.date, "production_start": start,

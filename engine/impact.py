@@ -1,13 +1,9 @@
-"""Who is affected when the plan delivers late, and how much it is worth (client, Oct 29 2026).
+"""Coverage and lateness breakdown for firm demand, comparing the automatic plan to the reference baseline.
 
 Scope is firm demand: every requisition except wholesale forecasts without an order (Rule 5, Future) and demand
-still open at the end of the data. Each requisition is either delivered on time, delivered late, or not bought
-(left with the planner: review or unresolved). The baseline is the client's: every requisition bought at its
-supplied factory with its own lead times, starting on the PO date of the run it appeared in.
-
-Value at risk is measured two ways:
-- the client's average price per unit ($21 by default, `impact.price_per_unit_usd`; $19-22 shown as a range), and
-- the actual net sales value of the requisition's sales order where one exists (the price is used otherwise).
+still open at the end of the dataset. Each requisition is either planned on time, planned late, or not bought
+(held for planner review or unresolved). The baseline places every requisition at its supplied factory with its
+own lead times, starting on the PO date of the run it appeared in.
 """
 from __future__ import annotations
 

@@ -93,8 +93,8 @@ class Planner:
         prs["early_buy"] = prs["article_id"].map(art["early_buy_flag"]).astype(bool)
         prs["last_chance"] = prs["article_id"].map(art["last_chance_flag"]).astype(bool)
         prs["primary"] = prs["article_id"].map(art["primary_factory"])
-        # backup chains: article-level (one backup per article) or the factory-level chain, walked
-        # backup -> backup's backup -> ... to the last resort (data v5: acyclic, ending at CN04)
+        # Backup chains: article-level (single backup per article) or factory-level chain
+        # walked backup -> backup's backup -> ... until the terminal factory.
         factory_backup = fac["backup_factory"].dropna().to_dict()
 
         def walk(f):
@@ -118,7 +118,7 @@ class Planner:
             raise ValueError(f"unknown backup_source {source}")
         prs["has_order"] = prs["pr_id"].isin(so.index)
         prs["nsv"] = prs["pr_id"].map(so["net_sales_value"]).fillna(0.0)
-        # data v5 carries the customer on every requisition; earlier versions only on sales orders
+        # Use customer_id on the requisition when present; fall back to sales orders otherwise.
         cust = prs["customer_id"] if "customer_id" in prs else prs["pr_id"].map(so["customer_id"])
         if cfg["data"]["dtc_as_single_customer"]:
             cust = cust.where(prs["channel_id"] != exclusion.DTC, "DTC")
@@ -181,13 +181,13 @@ class Planner:
         return min(self.rows[p]["rdd_original"] for p in pr_ids)
 
     def priority_key(self, ids):
-        """Allocation order when capacity is short. Client (Oct 29): last chance, then earliest release date; ties on
-        the release date go to the earliest RDD, then the highest net sales value, then order-backed demand.
+        """Allocation order when capacity is constrained: last-chance first, then earliest release date;
+        ties on release date go to earliest RDD, highest net sales value, then order-backed demand.
         Category/factory MPQ remains a separate feasibility gate."""
         def key(pr_id):
             pr=self.rows[pr_id]
             tie=(pr["rdd_original"],-pr["nsv"],-int(pr["has_order"]))
-            if self.cfg.get("priority",{}).get("tie_break")=="revenue_then_rdd":  # earlier reading, kept as an option
+            if self.cfg.get("priority",{}).get("tie_break")=="revenue_then_rdd":
                 tie=(-int(pr["has_order"]),-pr["nsv"],pr["rdd_original"])
             return (-int(pr["last_chance"]),pr["release_primary"],*tie,pr_id)
         return min(key(p) for p in ids)  # consolidated lot inherits its highest-priority PR

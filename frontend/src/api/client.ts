@@ -2,7 +2,7 @@ import type { AssistantProposal } from "../lib/assistant";
 import type {
   Checks, Customer, DelayResult, LotDecision, Factory, Features, HoldResult, LotRequisition, Overrides, Plan,
   PullForward, CapacityRow, Requisition, Run, Settings, SwapResult, TrendPoint, Network,
-  ForecastView, ForecastDecision, Backtest, Impact, Seasonality, Risk, NetworkPlans, DrillResult, DataHealth,
+  ForecastView, ForecastDecision, Backtest, Impact, Seasonality, Risk, NetworkPlans, DrillResult,
 } from "./types";
 
 // Dev uses the Vite proxy (/api -> :8000). The built app is served by the API itself (same origin).
@@ -59,7 +59,6 @@ export const api = {
   networkPlans: () => request<NetworkPlans>("/network-plans"),
   drill: (factory: string, start: string, end: string, weight: number) =>
     request<DrillResult>("/drill", { method: "POST", ...body({ factory, start, end, weight }) }),
-  dataHealth: (run?: string) => request<DataHealth>(run ? `/data-health?run_id=${run}` : "/data-health"),
   pullForward: (run: string) => request<PullForward>(`/pull-forward/${run}`),
   acceptPull: (run: string, pr_ids: string[], target_run_id: string) =>
     request<{scheduled_for: string}>(`/pull-forward/${run}/accept`, {method: "POST", ...body({pr_ids, target_run_id})}),

@@ -1,13 +1,9 @@
 """Priority-preserving joint factory assignment, one received-demand window at a time.
 
-Released cost/service and benchmark pages use RollingOptimizer and solve(). The
-normal Planner cascade owns eligibility, MOQ, grouping, piggyback and final MPQ
-checks. Each window keeps previous capacity commitments, fixes purchase admission
-in client priority order, then trades production cost against planned on-time units.
-
-Network/_legacy_whole_history_solve remain solely for the disabled disruption
-prototype. They are not used by the released optimizer or benchmark and must be
-migrated before disruption is enabled. No full-history optimality is claimed.
+Cost/service and benchmark views use RollingOptimizer and solve(). The shared
+Planner cascade owns eligibility, MOQ, grouping, piggyback and final MPQ checks.
+Each window preserves previous capacity commitments, fixes purchase admission in
+priority order, then trades production cost against planned on-time units.
 """
 from __future__ import annotations
 
@@ -22,9 +18,6 @@ from engine.capacity import CapacityLedger
 from engine.planner import Planner
 from engine.risk import DelayModel
 from engine.rules.quantities import mpq_for
-
-SKIP_PENALTY = 3.0        # per unit not bought (costs and late units are about 1 per unit)
-SKIP_PENALTY_LAST = 6.0   # last-chance demand: buy whenever there is any room
 
 
 def universe(planner: Planner) -> pd.DataFrame:
@@ -59,10 +52,6 @@ def universe(planner: Planner) -> pd.DataFrame:
     return u
 
 
-def _closed(closures, factory, week) -> bool:
-    return CapacityLedger({}, closures=closures).closed(factory, week) if closures else False
-
-
 def options(planner: Planner, u: pd.DataFrame, model: DelayModel | None = None) -> pd.DataFrame:
     """Every certified factory for every lot: lead times, arrival, cost, late and expected on-time units, and the
     lot's units per production week."""
@@ -87,94 +76,17 @@ def options(planner: Planner, u: pd.DataFrame, model: DelayModel | None = None) 
     return pd.DataFrame(rows)
 
 
-def _legacy_whole_history_solve(planner: Planner, weight: float, u: pd.DataFrame | None = None, opts: pd.DataFrame | None = None,
-          closures=None, enforce_mpq: bool | None = None, time_limit: float | None = None) -> dict:
-    """Optimal factory (or not bought) per lot for the cost/service weight. Returns the choice and its KPIs."""
-    cfg = planner.cfg.get("optimizer", {})
-    enforce_mpq = cfg.get("enforce_mpq", True) if enforce_mpq is None else enforce_mpq
-    time_limit = float(time_limit or cfg.get("time_limit_s", 60))
-    u = universe(planner) if u is None else u
-    opts = options(planner, u) if opts is None else opts
-    t0 = time.time()
-    n_opt, n_lot = len(opts), len(u)
-    qty = u["qty"].to_numpy()
-    o_qty = qty[opts["lot"].to_numpy()]
-    avg_unit_cost = float(opts["cost"].sum() / o_qty.sum())
-    w = float(np.clip(weight, 0, 1))
-    late = o_qty - opts["expected_on_time_units"].to_numpy()
-    c_opt = (1 - w) * opts["cost"].to_numpy() / avg_unit_cost + w * late
-    c_opt += 1e-3 * (opts["cost"].to_numpy() / avg_unit_cost + late)  # break ties on both
-    # prefer the primary factory: a backup must earn its place (cost or on-time), as the client asked for fewer backups
-    backup = opts["factory"].to_numpy() != u["primary_factory"].to_numpy()[opts["lot"]]
-    c_opt += float(cfg.get("backup_penalty_per_unit", 0.1)) * o_qty * backup
-    c_skip = qty * np.where(u["last_chance"].to_numpy(), SKIP_PENALTY_LAST, SKIP_PENALTY)
-
-    # production orders for MPQ: (run, article, factory)
-    keys = list(zip(u["run_id"].to_numpy()[opts["lot"]], u["article_id"].to_numpy()[opts["lot"]], opts["factory"]))
-    order_ids = {k: j for j, k in enumerate(dict.fromkeys(keys))} if enforce_mpq else {}
-    n_y = len(order_ids)
-    n = n_opt + n_lot + n_y
-    c = np.concatenate([c_opt, c_skip, np.zeros(n_y)])
-
-    rows, cols, vals, lo, hi = [], [], [], [], []
-    r = 0
-    # each lot: one factory or skipped
-    for i, lot_opts in opts.groupby("lot").groups.items():
-        rows += [r] * (len(lot_opts) + 1)
-        cols += list(lot_opts) + [n_opt + i]
-        vals += [1.0] * (len(lot_opts) + 1)
-        lo.append(1.0); hi.append(1.0); r += 1
-    # capacity per factory-week
-    hard = planner.cfg["capacity"]["hard_limit_pct"] / 100
-    cap = planner.factories["weekly_capacity_units"].astype(float).to_dict()
-    fw: dict[tuple, int] = {}
-    for j, (f, alloc) in enumerate(zip(opts["factory"], opts["alloc"])):
-        for week, units in alloc:
-            k = fw.setdefault((f, week), len(fw))
-            rows.append(r + k); cols.append(j); vals.append(float(units))
-    for (f, week) in fw:
-        lo.append(-np.inf); hi.append(0.0 if _closed(closures, f, week) else cap[f] * hard)
-    r += len(fw)
-    # MPQ: x <= y for non-last-chance lots; sum(qty x) >= MPQ y
-    if enforce_mpq:
-        last = u["last_chance"].to_numpy()[opts["lot"]]
-        for j, k in enumerate(keys):
-            if not last[j]:
-                rows += [r, r]; cols += [j, n_opt + n_lot + order_ids[k]]; vals += [1.0, -1.0]
-                lo.append(-np.inf); hi.append(0.0); r += 1
-        mpq_cfg = planner.cfg["quantities"]["mpq"]
-        cat = dict(zip(u["article_id"], u["category"]))
-        for j, k in enumerate(keys):
-            rows.append(r + order_ids[k]); cols.append(j); vals.append(float(o_qty[j]))
-        for k, y in order_ids.items():
-            rows.append(r + y); cols.append(n_opt + n_lot + y); vals.append(-float(mpq_for(cat[k[1]], mpq_cfg)))
-            lo.append(0.0); hi.append(np.inf)
-        r += n_y
-    A = coo_matrix((vals, (rows, cols)), shape=(r, n)).tocsr()
-    res = milp(c, constraints=LinearConstraint(A, lo, hi), integrality=np.ones(n), bounds=Bounds(0, 1),
-               options={"time_limit": time_limit, "mip_rel_gap": float(cfg.get("mip_gap", 0.005)), "disp": False})
-    if res.x is None:
-        raise RuntimeError(f"optimiser found no plan: {res.message}")
-    x = res.x[:n_opt] > 0.5
-    chosen = pd.Series(-1, index=range(n_lot))
-    chosen[opts.loc[x, "lot"].to_numpy()] = np.flatnonzero(x)
-    return {"weight": w, "choice": chosen, "status": res.message,
-            "gap_pct": float(getattr(res, "mip_gap", None) or 0) * 100, "objective": float(res.fun),
-            "seconds": time.time() - t0, "u": u, "opts": opts}
-
-
-
 def solve(planner: Planner, weight: float, u: pd.DataFrame | None = None, opts: pd.DataFrame | None = None,
           closures=None, enforce_mpq: bool | None = None, time_limit: float | None = None,
           committed: CapacityLedger | None = None, allow_topup: bool = False) -> dict:
-    """One known buying window. Fix admissions in client priority order, then optimize factories.
+    """One known buying window. Fix admissions in priority order, then optimize factories.
 
     Lexicographic binary blocks avoid huge priority coefficients and do not let a
     large low-priority order displace a feasible high-priority one. No delay model
     is used: service means units arriving by their original requested dates.
     """
     if enforce_mpq is False:
-        raise ValueError('MPQ cannot be disabled for a released optimizer plan')
+        raise ValueError('MPQ cannot be disabled for an optimizer plan')
     cfg = planner.cfg.get('optimizer', {})
     limit = float(time_limit or cfg.get('time_limit_s', 20))
     u = universe(planner) if u is None else u.copy().reset_index(drop=True)
@@ -345,59 +257,9 @@ class RollingOptimizer(Planner):
             placed[id(lot)] = dict(factory=factory, primary=u.loc[i,'primary_factory'], backup=factory!=u.loc[i,'primary_factory'],
                  mfg=m, trans=t, release=rdd-pd.Timedelta(days=m+t), start=pd.Timestamp(po_date), rdd=rdd, qty=qty,
                  status='ok' if chosen >= 0 else 'review', util_before=before, util_after=after,
-                 reasons=['Joint factory assignment; client priority fixed before cost/service choice'], warnings=warnings,
+                 reasons=['Joint factory assignment; priority order fixed before cost/service choice'], warnings=warnings,
                  alternatives=self._alternatives(lot, ledger, po_date, qty) if chosen < 0 else [])
         return ledger, placed
-
-def rule_choice(u: pd.DataFrame, opts: pd.DataFrame) -> pd.Series:
-    """The rule engine's plan in the same terms: its factory for bought lots, not bought for review lots."""
-    idx = {(l, f): j for j, (l, f) in enumerate(zip(opts["lot"], opts["factory"]))}
-    return pd.Series([idx.get((i, f), -1) if isinstance(f, str) else -1 for i, f in enumerate(u["rule_factory"])])
-
-
-def evaluate(planner: Planner, u: pd.DataFrame, opts: pd.DataFrame, choice: pd.Series,
-             mask: pd.Series | None = None, closures=None) -> dict:
-    """KPIs of a plan (choice per lot) on the lots in `mask` (all by default)."""
-    mask = pd.Series(True, index=u.index) if mask is None else mask
-    sel = choice[mask.to_numpy()]
-    o = opts.loc[sel[sel >= 0].to_numpy()]
-    lots = u[mask.to_numpy()]
-    total = float(lots["qty"].sum())
-    bought = float(u.loc[o["lot"], "qty"].sum())
-    cost = float(o["cost"].sum())
-    primary = u.loc[o["lot"], "primary_factory"].to_numpy()
-    # capacity use of the lots evaluated (a season's lots alone when masked)
-    ledger = CapacityLedger(planner.factories["weekly_capacity_units"].to_dict(),
-                            planner.cfg["capacity"]["spread_over_manufacturing"])
-    for f, alloc in zip(o["factory"], o["alloc"]):
-        for week, units in alloc:
-            ledger.units[f][week] += units
-    t = ledger.table()
-    closed = t.apply(lambda r: _closed(closures, r["factory_id"], r["week"]), axis=1) if len(t) and closures else None
-    over = int((t["utilization_pct"] > 100.0001).sum()) if len(t) else 0
-    mpq_cfg = planner.cfg["quantities"]["mpq"]
-    orders = (pd.DataFrame({"run": u.loc[o["lot"], "run_id"].to_numpy(), "article": u.loc[o["lot"], "article_id"].to_numpy(),
-                            "cat": u.loc[o["lot"], "category"].to_numpy(), "f": o["factory"].to_numpy(),
-                            "q": u.loc[o["lot"], "qty"].to_numpy(), "lc": u.loc[o["lot"], "last_chance"].to_numpy()})
-              .groupby(["run", "article", "f"]).agg(q=("q", "sum"), cat=("cat", "first"), lc=("lc", "any")))
-    below = orders[(orders["q"] < orders["cat"].map(lambda c: mpq_for(c, mpq_cfg))) & ~orders["lc"]] if len(orders) else orders
-    return {
-        "firm_units": total, "units_bought": bought, "units_not_bought": total - bought,
-        "bought_pct": bought / total * 100 if total else 0.0,
-        "production_cost_usd": cost, "cost_per_unit_usd": cost / bought if bought else 0.0,
-        "on_time_units": float(o["on_time_units"].sum()),
-        "on_time_pct_of_bought": float(o["on_time_units"].sum()) / bought * 100 if bought else 0.0,
-        "on_time_pct_of_firm": float(o["on_time_units"].sum()) / total * 100 if total else 0.0,
-        "expected_on_time_units": float(o["expected_on_time_units"].sum()),
-        "expected_on_time_pct_of_bought": float(o["expected_on_time_units"].sum()) / bought * 100 if bought else 0.0,
-        "backup_units_pct": float(u.loc[o["lot"], "qty"].to_numpy()[o["factory"].to_numpy() != primary].sum()) / bought * 100
-        if bought else 0.0,
-        "peak_utilization_pct": float(t["utilization_pct"].max()) if len(t) else 0.0,
-        "weeks_over_100": over,
-        "units_in_closed_weeks": float(t.loc[closed, "units"].sum()) if closed is not None else 0.0,
-        "orders_below_mpq": int(len(below)),
-    }
-
 
 def evaluate_as_is(planner: Planner, u: pd.DataFrame, model: DelayModel, mask: pd.Series | None = None) -> dict:
     """Today's assignments on the same requisitions: each at its supplied factory with its own lead times, starting
@@ -433,53 +295,3 @@ def evaluate_as_is(planner: Planner, u: pd.DataFrame, model: DelayModel, mask: p
         "weeks_over_100": int((tb["utilization_pct"] > 100.0001).sum()) if len(tb) else 0,
         "units_in_closed_weeks": 0.0, "orders_below_mpq": None,
     }
-
-
-def by_factory(u: pd.DataFrame, opts: pd.DataFrame, choice: pd.Series) -> list[dict]:
-    o = opts.loc[choice[choice >= 0].to_numpy()].copy()
-    o["qty"] = u.loc[o["lot"], "qty"].to_numpy()
-    g = o.groupby("factory").agg(units=("qty", "sum"), cost=("cost", "sum"), on_time=("on_time_units", "sum"))
-    return [{"factory_id": f, "units": float(r.units), "production_cost_usd": float(r.cost),
-             "on_time_pct": float(r.on_time / r.units * 100) if r.units else 0.0} for f, r in g.iterrows()]
-
-
-def changes(u: pd.DataFrame, opts: pd.DataFrame, rule: pd.Series, plan: pd.Series, top: int = 300) -> list[dict]:
-    """Lots the optimiser plans differently from the rules, largest first."""
-    out = []
-    for i in np.flatnonzero(rule.to_numpy() != plan.to_numpy()):
-        lot = u.iloc[i]
-        a, b = rule.iloc[i], plan.iloc[i]
-        oa = opts.loc[a] if a >= 0 else None
-        ob = opts.loc[b] if b >= 0 else None
-        out.append({"lot_id": lot["lot_id"], "run_id": lot["run_id"], "article_id": lot["article_id"],
-                    "market_destination": lot["market_destination"], "qty": float(lot["qty"]),
-                    "rule_factory": oa["factory"] if oa is not None else None,
-                    "plan_factory": ob["factory"] if ob is not None else None,
-                    "rule_on_time_units": float(oa["on_time_units"]) if oa is not None else 0.0,
-                    "plan_on_time_units": float(ob["on_time_units"]) if ob is not None else 0.0,
-                    "cost_change_usd": (float(ob["cost"]) if ob is not None else 0.0) - (float(oa["cost"]) if oa is not None else 0.0)})
-    return sorted(out, key=lambda r: -r["qty"])[:top]
-
-
-class Network:
-    """Universe and options built once; solves and evaluations reuse them."""
-
-    def __init__(self, planner: Planner):
-        self.planner = planner
-        self.model = DelayModel(planner)
-        self.u = universe(planner)
-        self.opts = options(planner, self.u, self.model)
-        self.rule = rule_choice(self.u, self.opts)
-
-    def solve(self, weight: float, closures=None, **kw) -> dict:
-        # Disabled disruption prototype only; released UI uses RollingOptimizer.
-        return _legacy_whole_history_solve(self.planner, weight, self.u, self.opts, closures=closures, **kw)
-
-    def report(self, weight: float) -> dict:
-        s = self.solve(weight)
-        return {"weight": s["weight"], "status": s["status"], "seconds": s["seconds"],
-                "rule": evaluate(self.planner, self.u, self.opts, self.rule),
-                "plan": evaluate(self.planner, self.u, self.opts, s["choice"]),
-                "rule_by_factory": by_factory(self.u, self.opts, self.rule),
-                "plan_by_factory": by_factory(self.u, self.opts, s["choice"]),
-                "changes": changes(self.u, self.opts, self.rule, s["choice"])}

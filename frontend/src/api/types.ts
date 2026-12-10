@@ -293,7 +293,7 @@ export interface Settings {
   items: { topic: string; setting: string; status: string }[];
 }
 
-export type Features = Record<"forecast" | "risk" | "optimizer" | "drill" | "benchmark" | "ask" | "data_health", boolean>;
+export type Features = Record<"forecast" | "risk" | "optimizer" | "drill" | "benchmark" | "ask", boolean>;
 
 export type TrendPoint = Kpis & { run_id: string; buying_window: string };
 
@@ -471,20 +471,4 @@ export interface DrillResult {
   plans: Record<DrillKey, PlanKpis>;
   by_factory: Record<DrillKey, FactoryMix[]>;
   validation: Record<DrillKey, { passed: boolean; rule_violations: number; solver_fallbacks: number }>;
-}
-export type Severity = "error" | "warning" | "info";
-export interface HealthFlag {
-  pr_id: string; run_id: string; article_id: string; market_destination: string; customer_id: string;
-  requested_qty: number; check: string; severity: Severity; detail: string;
-}
-export interface HealthRun {
-  run_id: string; week_number: number; season: string; records: number; units: number; stage: string;
-  expected_units: number | null; expected_basis: string; volume_change_pct: number | null; volume_flag: boolean;
-  flagged_records: number; errors: number; warnings: number; info: number; flagged_pct: number;
-}
-export interface DataHealth {
-  records: number; flagged_records: number; flagged_pct: number; runs_with_volume_flag: number;
-  checks: { check: string; severity: Severity; description: string; records: number; share_pct: number }[];
-  runs: HealthRun[]; load_findings: string[];
-  run?: HealthRun & { by_check: Record<string, number>; flags: HealthFlag[] };
 }

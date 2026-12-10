@@ -8,14 +8,14 @@ from engine.calendar import BuyingCalendar, production_weeks, weeks_between
 from engine.capacity import CapacityLedger
 from engine.pull_forward import window_stats
 from engine.rules import exclusion, timing
-from engine.rules.assignment import ABOVE_THRESHOLD, OK as FITS, OVER_CAPACITY, OVER_LAST_CHANCE, REVIEW, choose_factory, choose_from_chain
+from engine.rules.assignment import ABOVE_THRESHOLD, OK as FITS, REVIEW, choose_factory, choose_from_chain
 from engine.rules.grouping import group_by_rdd
 from engine.rules.quantities import OK, PIGGYBACK, SHORT, pick_to_fill, quantity_status
 
-CAL = BuyingCalendar(week_of_month=3, po_weekday=2, frequency="monthly")  # legacy configurable calendar
+CAL = BuyingCalendar(week_of_month=3, po_weekday=2, frequency="monthly")
 
 
-# ---- buying windows (client: monthly, third week)
+# ---- buying windows (monthly calendar mode)
 def test_window_is_the_third_week_po_weekday():
     assert CAL.window_in_month(2025, 8) == date(2025, 8, 20)
     assert CAL.window_in_month(2025, 12) == date(2025, 12, 17)
@@ -116,9 +116,9 @@ def test_no_room_last_chance_requires_review():
     assert a.factory == "B" and a.status == REVIEW and "planner review" in a.warnings[0].lower()
 
 
-def test_no_room_policy_buy_with_warning():
-    a = choose_factory("P", "B", {"P", "B"}, 130, 120, 85, no_capacity_policy="buy_with_warning")
-    assert a.status == REVIEW  # legacy warning policy may not waive the hard ceiling
+def test_unsupported_no_room_policy_raises():
+    with pytest.raises(ValueError, match="hard ceiling"):
+        choose_factory("P", "B", {"P", "B"}, 130, 120, 85, no_capacity_policy="buy_with_warning")
 
 
 def test_uncertified_backup_is_never_used():

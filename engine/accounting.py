@@ -11,8 +11,8 @@ from engine.capacity import CapacityLedger
 from engine.planner import BOUGHT, PLANNER_REVIEW, Planner
 
 
-def overload_without_last_chance(planner: Planner) -> float:
-    """Highest weekly load from ALL bought lots (legacy function name retained)."""
+def max_weekly_utilization(planner: Planner) -> float:
+    """Highest weekly capacity utilisation (%) across all bought lots."""
     lots = planner.bought_lots()
     ledger = CapacityLedger(planner.factories["weekly_capacity_units"].to_dict(),
                             planner.cfg["capacity"]["spread_over_manufacturing"], planner.ledger.closures)
@@ -52,7 +52,7 @@ def accounting_report(planner: Planner) -> dict:
         "bought_prs_match_lots": ids_of("Buy") == set(out.loc[out["outcome"] == BOUGHT, "pr_id"]),
         "review_prs_visible": review_visible,
         "purchases_only_in_buying_windows": set(lots["run_id"]) <= set(planner.buying_runs()) if len(lots) else True,
-        "no_overload": overload_without_last_chance(planner) <= hard + 1e-6,
+        "no_overload": max_weekly_utilization(planner) <= hard + 1e-6,
         "units_add_up": abs(out["requested_qty"].sum() - seen["requested_qty"].sum()) < 1e-6,
         "lot_qty_matches_prs": bool(len(lots) == 0 or (
             lots["consolidated_qty"]

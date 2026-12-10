@@ -1,4 +1,4 @@
-"""Verify private inputs against the public V5 file manifest without printing data rows."""
+"""Verify local input CSVs against the reference file manifest without printing data rows."""
 import argparse
 import csv
 import hashlib

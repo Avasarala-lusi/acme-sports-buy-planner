@@ -1,152 +1,104 @@
-# Planner user guide
+# Planner User Guide
 
-Reviewed November 30, 2026 against code `4ca217d`. Start the app using the [root README](../README.md).
-For policy details see [rules and decisions](rules_and_decisions.md); for technical limits see
-[technical documentation](technical_documentation.md).
+Start the application using the commands in the [root README](../README.md). For business rule details see [rules and decisions](rules_and_decisions.md); for architecture and limits see [technical documentation](technical_documentation.md).
 
-## 1. Start with a run
+## 1. Selecting an MRP Run
 
-Choose a weekly MRP run at the top of the app. It means “plan using requests received by this point,” not
-“use all future data.” Earlier saved purchases and undecided requests can affect this run.
+Use the run selector in the top bar to pick a weekly MRP run. Each run plans strictly using requisitions received up to that point, combined with earlier committed purchases and open exceptions.
 
-A **draft** previews the next purchase using known demand. It reserves no capacity and cannot save buying decisions.
-A **buying run** allows formal planning decisions at its configured PO date. BOUGHT is a simulation outcome;
-it does not mean this application sent a real purchase order to a factory.
+- **Draft week (`DRAFT`):** Previews the next buying window using currently known demand. Reserves no capacity and does not allow saving buying decisions.
+- **Buying run (`BUYING`):** Commits purchases at the window's formal PO execution date and allows saving manual Go/No-Go decisions.
 
-## 2. Read the Buy plan
+## 2. Reading the Buy Plan
 
-A lot groups compatible PRs for planning. The top cards show purchase-lot count, units, production cost and
-planned on-time share of the purchased units. That percentage does not include every unbought request.
-Use Plan coverage or Benchmark when assessing complete demand coverage.
+A lot groups compatible PRs (same article and market within a 15-day RDD span). The summary cards display bought lots, units, production cost, and planned on-time share of purchased units. Use **Plan coverage** or **Benchmark** to evaluate total demand including unbought requests.
 
-| Tab | Meaning | What to do |
+| Tab | Meaning | Recommended action |
 |---|---|---|
-| Purchases / draft purchases | Feasible automatic or saved purchase recommendations; a draft remains a preview | Inspect quantities, factory, dates and warnings |
-| Needs planner review | Outstanding exceptions with decision controls, including older undecided demand | Open Why, Requisitions and Decision |
-| Unresolved | Quantity shortfalls that cannot simply wait on time | Locate the same PR in review and decide; this is not additional demand |
-| Moved to Future | Ordinary wholesale forecast demand excluded without a confirmed order, except applicable eligibility exceptions | Keep distinct from purchased demand and capacity reservations |
-| Waiting | Known demand not yet due, carried into later runs | Inspect release dates; do not buy it again merely because it reappears |
-| Delayed / cancelled | Saved Delay or No-Go decision history | Check the saved action and its scope |
+| Purchases / Draft purchases | Feasible automatic or saved purchase recommendations | Review quantities, assigned factory, dates, and warnings |
+| Needs planner review | Outstanding exceptions awaiting a decision, including prior undecided requests | Inspect **Why**, **Requisitions**, and **Decision** |
+| Unresolved | Quantity shortfalls below MOQ/MPQ that cannot wait on time | Review the corresponding PR in the review list and decide |
+| Moved to Future | Unconfirmed wholesale forecast demand excluded under Rule 5 | Kept separate from purchases and capacity reservations |
+| Waiting | Known demand not yet due, carried into future runs | Monitor release dates |
+| Delayed / cancelled | History of saved Delay or No-Go actions | Verify action scope or revert if needed |
 
-Read **Why** for failed rules, lateness and capacity reasons. Read **Requisitions** for the underlying requests.
-In **Decision**, select the proposed action/factory and inspect the checks before saving. Search can use a PR ID,
-article or lot ID. Review-only rows reserve no capacity; the same historical request can be visible across runs
-without being purchased twice.
+Select any lot to open the detail drawer:
+- **Why:** Rule trace, lateness, and capacity utilization before/after the lot.
+- **Requisitions:** Member PRs, sizes, customer IDs, NSV, and signed exposure days.
+- **Decision:** Save an override (`Buy`, `No-Go`, or `Delay`), change the certified factory, add a note, or revert to the automatic plan.
 
-| Saved action | Effect |
+| Action | Effect |
 |---|---|
-| Buy | Attempts a purchase after rechecking eligibility, certification, quantities and capacity; rejection or review remains visible |
-| No-Go | Cancels the selected demand until the decision is reverted |
-| Delay | Defers this buying window; the demand can return later |
-| Revert | Removes that saved override and replays the remaining decisions |
+| Buy | Re-validates eligibility, certification, quantities, and the 100% capacity ceiling before committing |
+| No-Go | Cancels selected demand until reverted |
+| Delay | Defers selected demand for one buying window so it re-enters later |
+| Revert | Removes the override and replays remaining decisions |
 
-An overdue eligible PR may be approved explicitly with its late arrival shown. Approval cannot waive the hard
-capacity ceiling or confirmation eligibility. Do not assume an unresolved PR will be automatically bought when
-capacity becomes free. Exact current behavior and team defaults are listed in the rules record.
+## 3. Testing Scenarios (`Test a change`)
 
-## 3. Test a change
+All scenarios run on a copy of the selected run. In a buying run, holds and factory switches offer a separate **Apply** control to save the change.
 
-Scenarios are previews. Saved changes require the separate **Apply** action in a buying run.
+- **Hold a customer:** Select an exact account (key accounts and DTC channels are independent), inspect removed volume, NSV at risk, and MOQ/MPQ recovery checks, then apply or release the hold.
+- **Delay production:** Choose a factory and a fixed delay (1–60 days) to inspect shifted arrivals, late units, and impacted customers.
+- **Switch factories:** Select a lot and a certified target factory to check arrival dates, cost delta, capacity impact, and MPQ at both factories.
 
-- **Hold a customer:** select the exact account, inspect removed quantities/value and minimum-quantity checks,
-  then apply or release the hold. KEY-AMAZON, KEY-COSTCO and ACME own channels are independent accounts.
-- **Delay production:** select a factory and 1–60 days. Inspect shifted arrivals, late units and affected customers.
-  This is a chosen fixed delay for the selected run, different from the uncertain-delay simulation page. It has no Apply action; use a factory switch or a saved buying decision to respond.
-- **Switch factories:** select an exact lot and target factory. Inspect certification, arrival, cost, capacity
-  and minimum checks at both factories. A preview is not authorization to bypass a failed rule.
+Saved changes persist in `outputs/overrides.json` and replay into later runs. Use **Revert to automatic plan** in the sidebar to undo a week's manual edits.
 
-Saved decisions can change later demand and capacity. Revert a test decision when finished if it should not remain
-in the demonstration. Local saved decisions persist in `outputs/overrides.json`.
+## 4. Capacity, Pull-Forward, and Network Views
 
-## 4. Check capacity and earlier-purchase options
+- **Capacity:** Shows weekly committed factory utilization from the rolling ledger against the 85% routing threshold and 100% hard ceiling.
+- **Pull-forward:** Projects load across the next four buying windows and proposes moving eligible known demand out of overloaded windows onto earlier windows with spare headroom, verifying MOQ, MPQ, certification, and timing on a shared trial ledger. Accepting a move schedules it for the target buying run.
+- **Network:** Interactive globe and table summarizing factory-to-market routes for the selected run.
 
-**Capacity** shows the engine's production-week reservations. 85% is a routing threshold; 100% is the purchase
-ceiling. A window peak is its busiest production week. Peaks or averages across overlapping windows are not additive.
+## 5. Forecasts, Coverage, and Planning Comparisons
 
-**Pull-forward** proposes moving eligible known demand to an earlier purchase window, within the four-window limit.
-It checks source/destination quantities, certification, timing and destination headroom on a shared trial ledger.
-Inspect the source and target and failed checks. Acceptance saves a scheduled decision; the target run rechecks
-feasibility before committing. The page cannot use a PR that was unknown at the selected run.
-
-**Network** visualizes factory/market assignments for the selected run. It is not the optimizer control page.
-
-## 5. Understand forecasts and planning comparisons
-
-| Page | Main question | Scope and caution |
+| Page | Purpose | Notes |
 |---|---|---|
-| Forecast | What requests and additional factory pressure might arrive? | 17-week intake forecast and four-window pressure view; forecasts do not reserve capacity |
-| Plan coverage | How much historical demand is planned on time, late or remains unbought? | Automatic historical plan versus supplied reference, not the current manual scenario |
-| Cost vs service | How do alternative factory choices change cost and planned service? | Read-only chronological comparison; slider does not edit Buy plan |
-| Benchmark | How do supplied assignments, rules and optimizer compare? | Same eligible population within this benchmark; inspect tuning/test seasons and denominator |
-| Delay simulation | How does assumed lead-time variation affect purchases? | Automatic purchases, all history or selected run; estimates depend on the chosen assumptions |
-| Disruption drill | What if a factory loses capacity for a period? | Historical normal/disrupted comparison, not a saved purchase decision |
+| Forecast | 17-week intake forecast and four-window factory load pressure | Advisory only; switching the preview model does not alter configured decision warnings |
+| Plan coverage | Automatic plan vs. reference baseline on-time, late, and unbought coverage | Historical automatic plan across firm demand |
+| Cost vs service | Compare rolling optimizer weights from cost focus (`0`) to planned service (`1`) | Read-only comparison; does not edit the Buy plan |
+| Benchmark | Season-by-season comparison of reference assignments, rule engine, and optimizer | Same eligible PR population; weight tuned on earlier seasons only |
+| Delay simulation | Estimate on-time share under adjustable lead-time variation | Evaluates automatic purchases for all runs or the selected run |
+| Disruption drill | Compare rule engine and rolling optimizer during a factory closure | Historical replay; does not alter saved buy-plan decisions |
 
-Forecast ranges are uncertain scenarios, not promises. Read fallback/fit status. Changing the forecast method
-selector changes the preview, not the method configured for operational warnings. Known-open demand and forecast
-pressure may exceed capacity; that does not mean the engine committed an overloaded purchase.
+## 6. Running a Delay Simulation
 
-The optimizer slider is a preference: **0** emphasizes cost, **1** emphasizes planned service, with values such
-as **0.25** between them. Mandatory priority and feasibility checks come first. A recommended weight reflects
-a team selection heuristic on earlier data, not a universal optimum or client-approved profit calculation.
-Optimizer and benchmark calculations may take 15–25 minutes when uncached.
+Set **Maximum earlier** and **Maximum later** as percentages of each factory's published lead-time **range width** (e.g., for a 30–40 day range, width is 10 days, so 50% later allows up to +5 days relative to planned duration). Manufacturing and transit draws are simulated independently and summed.
 
-## 6. Run a delay simulation
+Select **Run simulation** or pick a preset to inspect estimated on-time share, lots planned on time with simulated share below 80%, and probability-weighted sales value at risk.
 
-Enter **Maximum earlier** and **Maximum later** as percentages of the factory's published lead-time **range width**.
-If the range is 30–40 days, its width is 10 days. A 50% later setting allows up to 5 extra days relative to the
-planned lead time, not 50% of the planned duration and not exactly 5 extra days on every draw.
-Manufacturing and transit variation are simulated separately and added.
+## 7. Running a Disruption Drill
 
-Select **Run simulation**, or use a comparison preset. Read “Estimated on-time share under these assumptions.”
-“Planned on time with simulated share below 80%” counts lots that appear on time in the fixed schedule but have
-less than 80% simulated on-time share. Sales value at risk is probability-weighted value, not a measured loss.
-This page does not reschedule purchases or reserve extra factory capacity.
+Choose a factory, inclusive start and end dates, and an optimizer weight, then click **Run drill**. You may navigate to other pages while the replay runs; results remain in session state until cleared or replaced.
 
-## 7. Run a closure drill
+## 8. Using the Plain-English Assistant
 
-Choose the factory, inclusive start/end dates and optimizer weight, then select **Run drill**. It compares normal
-and closed-factory rules/optimizer results. You can navigate away and return while it runs; session state is
-retained during navigation. Do not assume it survives a browser refresh. Check the completed scenario's dates
-and validation/fallback status before presenting its results.
+Click the assistant button in the bottom-right corner and ask one action at a time:
 
-## 8. Use the floating assistant
-
-Open the robot icon. Ask one action at a time, review its interpretation, then confirm.
-
-| Example | What it does |
+| Example | Behavior |
 |---|---|
-| “What if Vietnam is four days late?” | Prepares a selected-run production-delay preview |
-| “What if we hold KEY-AMAZON?” | Resolves the account and opens its hold preview |
-| “Move lot FULL-LOT-ID to China” | Checks the current lot/certified target and opens the switch preview |
-| “Close Vietnam from 2026-09-01 to 2026-10-31” | Fills the historical drill form; you still select Run drill |
-| “Show the forecast” or “Compare planners” | Opens the existing analysis page; does not invent a numerical answer |
+| *"What if Vietnam is four days late?"* | Prepares a production-delay preview for the selected run |
+| *"What if we hold KEY-AMAZON?"* | Resolves the account and opens a hold preview |
+| *"Move lot FULL-LOT-ID to China"* | Checks lot membership and certification, then opens a switch preview |
+| *"Close Vietnam from 2026-09-01 to 2026-10-31"* | Populates the Disruption drill form (start the drill manually) |
+| *"Show the forecast"* or *"Compare planners"* | Navigates to the corresponding analysis page |
 
-Use an exact ID if a name is ambiguous. Missing dates, unsupported actions or multiple actions need clarification.
-Familiar delay phrases work locally. Broader wording/actions require the optional OpenAI configuration; requests
-can incur provider charges. Interpretation never saves the plan. Holds/switches retain a separate Apply step.
-Changing the selected run clears the assistant's proposal.
+Review the interpretation summary and click confirm. Familiar delay phrases work locally; other requests use OpenAI when configured in `.env`. Changing the selected run clears pending proposals.
 
-## 9. Export and inspect data
+## 9. Exporting and Data Checks
 
-**Export** provides the effective purchase recommendations, including saved decisions, rather than every unresolved
-request as if it were bought. CSV and single-run Excel are available. Record the run, saved decisions and code/data
-version alongside a shared export. Current manual app/export acceptance checks are listed in the validation report.
+- **Export:** Download the effective buy plan (including saved manual decisions) as CSV or single-run multi-sheet Excel (`buy_plan`, `lot_details`, `decisions`), or export all weeks as CSV.
+- **Data & checks:** Inspect full-run accounting checks, unit reconciliation by outcome, active planning settings, input data findings, and reference baseline comparisons.
 
-**Data & checks** exposes input/configuration and validation information. The additional **Data health** prototype
-is disabled; its retained code is not a released monitoring feature.
+## Glossary
 
-## Terms used on these pages
-
-| Term | Meaning |
+| Term | Definition |
 |---|---|
-| PR | Purchase requisition: requested product, quantity, market and delivery date |
-| PO execution date | Formal purchase date used to start production/reserve the plan |
-| Go/no-go date | Decision checkpoint before PO execution; not the manufacturing start date |
-| Factory confirm deadline | Supplier confirmation checkpoint; not an independently modelled capacity start |
-| RDD | Requested delivery date |
-| PR release date | RDD minus manufacturing and transit lead times: latest required start to meet delivery |
-| Lead time | Time needed for manufacturing or transportation |
-| MOQ | Minimum quantity per article/market lot |
-| MPQ | Minimum production quantity under the configured article/factory/purchase-window and RDD-band scope |
-| Piggyback | Pulling whole eligible future requests into an earlier lot to meet a minimum |
-| NSV | Net sales value associated with the request's sales-order backing |
+| **PR** | Purchase requisition specifying article, market, quantity, and requested delivery date |
+| **PO execution date** | Formal buying date used to start production and reserve capacity |
+| **Go / No-Go date** | Planner decision checkpoint preceding PO execution |
+| **RDD** | Requested delivery date |
+| **Release date** | Original RDD minus manufacturing and transit lead times |
+| **MOQ / MPQ** | Minimum order quantity (per market) / minimum production quantity (per article, factory, window, and 15-day RDD span) |
+| **Piggyback** | Pulling whole eligible future PRs forward into an earlier lot to satisfy MOQ/MPQ |
+| **NSV** | Net sales value from linked confirmed sales orders |

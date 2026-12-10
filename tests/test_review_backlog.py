@@ -7,7 +7,7 @@ import pytest
 from engine.accounting import accounting_report
 from engine.overrides import OverrideStore, effective_lots
 from engine.planner import Planner
-from tests.test_client_clarifications import small_planner
+from tests.conftest import small_planner
 
 
 def review_ids(result):

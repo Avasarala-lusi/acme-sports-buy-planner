@@ -1,1 +1,1 @@
-"""What-if scenarios, Monte Carlo delays and the RL environment."""
+"""What-if scenario simulations (customer holds, production delays, and factory switches)."""

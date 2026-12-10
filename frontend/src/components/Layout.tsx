@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Activity, BarChart3, Gauge, HeartPulse, SlidersHorizontal, Trophy, TrendingUp, CalendarClock, Globe2, ChevronLeft, ChevronRight, ClipboardCheck, Download, FlaskConical, Layers, ListChecks,
+  Activity, BarChart3, Gauge, SlidersHorizontal, Trophy, TrendingUp, CalendarClock, Globe2, ChevronLeft, ChevronRight, ClipboardCheck, Download, FlaskConical, Layers, ListChecks,
   Monitor, Moon, RotateCcw, Search, ShoppingCart, Sun,
 } from "lucide-react";
 import { api } from "../api/client";
@@ -27,7 +27,6 @@ const nav = [
   { to: "/benchmark", label: "Benchmark", icon: Trophy },
   { to: "/export", label: "Export", icon: Download },
   { to: "/checks", label: "Data & checks", icon: ClipboardCheck },
-  { to: "/data-health", label: "Data health", icon: HeartPulse },
 ];
 const pages = [...nav.map(({ to, label }) => ({ to, label })), { to: "/ask", label: "Ask in plain English" }];
 const hints: Record<string, string> = {
@@ -44,7 +43,6 @@ const hints: Record<string, string> = {
   "/risk": "compare delivery estimates under adjustable delay assumptions",
   "/drill": "close a factory and compare how the plans respond",
   "/benchmark": "rules, optimiser and today's assignments, season by season",
-  "/data-health": "unusual records in each data load",
 };
 const icons: Record<string, typeof ListChecks> = Object.fromEntries(nav.map((n) => [n.to, n.icon]));
 
@@ -80,7 +78,7 @@ export function Layout() {
   const qc = useQueryClient();
   const { data: featureFlags } = useQuery({ queryKey: ["features"], queryFn: api.features, staleTime: Infinity });
   const featureForPage: Record<string, keyof NonNullable<typeof featureFlags>> = {
-    "/optimizer": "optimizer", "/risk": "risk", "/drill": "drill", "/benchmark": "benchmark", "/data-health": "data_health",
+    "/optimizer": "optimizer", "/risk": "risk", "/drill": "drill", "/benchmark": "benchmark",
   };
   const visiblePage = (page: { to: string }) => !featureForPage[page.to] || !!featureFlags?.[featureForPage[page.to]];
   const location = useLocation();
@@ -119,9 +117,9 @@ export function Layout() {
 
         <div className="px-3">
           <div className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-[13px]">
-            <span className="grid h-5 w-5 place-items-center rounded bg-sidebar font-mono text-[10px] text-muted">TV</span>
-            <span className="flex-1 truncate">Team Vantage</span>
-            <span className="rounded border border-line px-1 font-mono text-[10px] text-faint">FW25</span>
+            <span className="grid h-5 w-5 place-items-center rounded bg-sidebar font-mono text-[10px] text-muted">AS</span>
+            <span className="flex-1 truncate">Acme Sports</span>
+            {run?.season && <span className="rounded border border-line px-1 font-mono text-[10px] text-faint">{run.season}</span>}
           </div>
           <button onClick={() => setPalette(true)}
             className="mt-2 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] text-muted hover:bg-sidebar hover:text-ink">

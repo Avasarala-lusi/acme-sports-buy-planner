@@ -16,7 +16,7 @@ SPEC_COLUMNS = ["suggestion_id", "run_id", "article_id", "market_destination", "
 
 
 def fact_buy_plan_suggestions(planner: Planner, run_ids: list[str] | None = None) -> pd.DataFrame:
-    """The spec's output table (Table 9): committed purchases only."""
+    """Output buy-plan suggestions table: committed purchases only."""
     if run_ids is None:
         planner.plan_all()
     else:

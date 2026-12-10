@@ -1,8 +1,8 @@
-"""Integration tests on the full 100-week plan (needs the client data in data/raw)."""
+"""Integration tests on the full 100-week plan (requires input CSVs in data/raw)."""
 import pandas as pd
 import pytest
 
-from engine.accounting import accounting_report, overload_without_last_chance, rule_violations
+from engine.accounting import accounting_report, max_weekly_utilization, rule_violations
 from engine.output import SPEC_COLUMNS, fact_buy_plan_suggestions
 from engine.planner import BOUGHT, DRAFT, FUTURE_FORECAST, PLANNER_REVIEW
 from tests.conftest import needs_data
@@ -61,7 +61,7 @@ def test_backup_routing_follows_the_configured_chain(planner):
     assert len(routed)
     assert all(f in planner.backup_chain[a] for a, f in zip(routed["article_id"], routed["assigned_factory"]))
     if planner.cfg["backup_source"] == "factory_chain":
-        assert planner.backup_chain[routed["article_id"].iloc[0]][-1] == "ACME-CN04"  # data v5 last resort
+        assert planner.backup_chain[routed["article_id"].iloc[0]][-1] == "ACME-CN04"  # terminal backup factory
         assert (routed["assigned_factory"] != routed["primary_factory"]).all()
 
 
@@ -98,8 +98,8 @@ def test_draft_weeks_preview_the_next_window_without_committing(planner):
 
 
 # ---- capacity is checked with the new lot included
-def test_no_factory_week_over_limit_except_last_chance(planner):
-    assert overload_without_last_chance(planner) <= planner.cfg["capacity"]["hard_limit_pct"] + 1e-6
+def test_no_factory_week_over_limit(planner):
+    assert max_weekly_utilization(planner) <= planner.cfg["capacity"]["hard_limit_pct"] + 1e-6
 
 
 def test_lots_record_load_including_the_lot(planner):
@@ -161,7 +161,7 @@ def test_retried_demand_is_not_bought_late_automatically(planner):
 
 
 def test_equal_release_dates_go_to_the_earliest_rdd_then_sales_value(planner):
-    """Client (Oct 29): ties on the release date go to the earliest RDD, then the highest NSV, then order-backed."""
+    """Ties on release date go to earliest RDD, then highest NSV, then order-backed demand."""
     prs = planner.prs[~planner.prs["last_chance"]]
     same = prs.groupby("release_primary").filter(lambda g: g["rdd_original"].nunique() > 1)
     g = same[same["release_primary"] == same["release_primary"].iloc[0]].sort_values("rdd_original")
@@ -174,7 +174,7 @@ def test_equal_release_dates_go_to_the_earliest_rdd_then_sales_value(planner):
 
 
 def test_production_order_mpq_scope(planner):
-    """Proposed MPQ scope: one production order per article, factory and buying window, whatever the RDD spread.
+    """Alternative MPQ scope: one production order per article, factory and buying window, regardless of RDD spread.
     Every bought order meets MPQ unless it is a last-chance buy, market lots keep their 15-day span, and it buys
     at least as much as the 15-day MPQ bands."""
     from engine.config import load_config

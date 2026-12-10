@@ -1,4 +1,4 @@
-"""Small counterexamples for the released rolling optimizer (no client data needed)."""
+"""Synthetic counterexamples for the rolling optimizer."""
 from copy import deepcopy
 import pandas as pd
 import pytest
@@ -6,7 +6,7 @@ from engine.planner import Planner
 from engine.optimizer import RollingOptimizer, options, solve
 from engine.capacity import CapacityLedger
 from engine.benchmark import select_weight, plan_kpis, eligible_ids
-from tests.test_client_clarifications import small_planner
+from tests.conftest import small_planner
 
 
 def candidates(p):

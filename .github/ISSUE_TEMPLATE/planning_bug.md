@@ -1,6 +1,6 @@
 ---
 name: Planning bug
-about: Report an incorrect planning result or inconsistent application behavior
+about: Report an incorrect planning result or unexpected application behavior
 title: "[Planning] "
 labels: ""
 assignees: ""
@@ -8,15 +8,14 @@ assignees: ""
 
 ## Problem
 
-Describe what happened and why it affects the planner.
+Describe what happened and how it affects planning results.
 
 ## Version and setup
 
 - Repository commit:
-- Data version:
-- Relevant configuration:
+- Relevant configuration (`config/thresholds.yaml`):
 - Planning run:
-- PR or lot identifiers, if permitted:
+- PR or lot identifiers (if permitted):
 
 ## Steps to reproduce
 
@@ -26,38 +25,30 @@ Describe what happened and why it affects the planner.
 
 ## Expected result
 
-Explain what should happen. Reference the agreed business rule or configuration.
-
-Include a short calculation where relevant.
+Explain what should happen based on the configured business rules.
 
 ## Actual result
 
-Describe what the application shows.
+Describe what the application produced.
 
 ## Affected areas
 
 - [ ] Buying recommendation
-- [ ] Minimum quantities
+- [ ] Minimum quantities (MOQ / MPQ)
 - [ ] Factory certification
 - [ ] Capacity
-- [ ] Saved decisions or later runs
+- [ ] Saved decisions or replay
 - [ ] Forecast
+- [ ] Optimizer / benchmark / simulations
 - [ ] Export
 - [ ] Other
 
 ## Evidence
 
-Attach permitted screenshots, test output, or calculations.
-Do not include private client data or credentials.
+Attach screenshots, test output, or calculations (do not include private dataset rows or credentials).
 
-## Impact
+## Verification after fix
 
-Explain whether this blocks a decision, changes a quantity or date,
-or creates inconsistent information.
-
-## Verification after correction
-
-- [ ] Original reproduction steps retested
-- [ ] Relevant automated tests run
-- [ ] Related screens and exports checked, where applicable
-- [ ] Result reviewed by a teammate
+- [ ] Reproduction steps retested
+- [ ] Automated test suite passes
+- [ ] Affected views and exports verified

@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from engine.risk import DelayModel, lot_risk, risk_report
-from tests.test_client_clarifications import small_planner
+from tests.conftest import needs_data, small_planner
 
 
 def test_fractional_arrival_uses_the_end_of_the_requested_day():
@@ -59,3 +59,18 @@ def test_risk_api_validates_and_uses_scenario_assumptions(monkeypatch):
         assert client.get("/risk?late_share=nan").status_code == 422
     finally:
         main._risk.cache_clear()
+
+
+@needs_data
+def test_on_time_probability_rises_with_buffer(planner):
+    model = DelayModel(planner)
+    p = model.p_on_time("ACME-VN01", np.array([-30.0, 0.0, 3.0, 30.0]))
+    assert p[0] == 0.0 and p[-1] == 1.0 and np.all(np.diff(p) >= 0)
+
+
+@needs_data
+def test_risk_report_is_consistent(planner):
+    r = risk_report(planner)
+    assert r["units"] == pytest.approx(planner.bought_lots()["consolidated_qty"].sum())
+    assert 0 < r["expected_on_time_pct"] < 100
+    assert sum(b["units"] for b in r["bands"]) == pytest.approx(r["units"])

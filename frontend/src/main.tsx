@@ -26,7 +26,6 @@ const Capacity = lazy(() => import("./pages/Capacity").then((m) => ({ default: m
 const Forecast = lazy(() => import("./pages/Forecast").then((m) => ({ default: m.Forecast })));
 const Network = lazy(() => import("./pages/Network").then((m) => ({ default: m.Network })));
 const Optimizer = lazy(() => import("./pages/Optimizer").then((m) => ({ default: m.Optimizer })));
-const DataHealth = lazy(() => import("./pages/DataHealth").then((m) => ({ default: m.DataHealth })));
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1, staleTime: 30_000 } },
@@ -53,7 +52,6 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
               <Route path="risk" element={<Risk />} />
               <Route path="drill" element={<Drill />} />
               <Route path="benchmark" element={<Benchmark />} />
-              <Route path="data-health" element={<Suspense fallback={<Loading />}><DataHealth /></Suspense>} />
               <Route path="export" element={<Export />} />
               <Route path="checks" element={<Checks />} />
             </Route>

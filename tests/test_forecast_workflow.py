@@ -8,7 +8,7 @@ import pytest
 from engine import forecast as fc
 from engine.overrides import OverrideStore
 from engine.planner import Planner
-from tests.test_client_clarifications import small_planner
+from tests.conftest import small_planner
 
 
 def demo(quantities=(1200,), capacity=10000):

@@ -1,33 +1,37 @@
-# Buy Planner web app
+# Buy Planner Web App
 
-React + TypeScript front end for the planning API (`api/main.py`).
+React + TypeScript frontend for the planning API (`api/main.py`).
 
-Requires Node.js 20+; see the root README for tested versions, locked dependency setup and input verification.
+Requires Node.js 20+; see the [root README](../README.md) for full setup and verification commands.
 
-## Run in development
-Start the API from the project root, then the web app:
+## Development
+
+Start the API from the repository root, then start the Vite dev server:
+
 ```bash
-uvicorn api.main:app --port 8000
+python -m uvicorn api.main:app --port 8000
 ```
+
 ```bash
 cd frontend && npm ci && npm run dev
 ```
-Open http://localhost:5173. Calls to `/api/*` are proxied to the API on port 8000
-(override with `API_PROXY_TARGET` in `frontend/.env`).
 
-## Build and serve with the API
+Open http://localhost:5173. Requests to `/api/*` proxy to port 8000 (override via `API_PROXY_TARGET` in `frontend/.env`).
+
+## Production Build
+
 ```bash
 cd frontend && npm run build
 ```
-The API serves the built app at http://localhost:8000/ui (the root URL redirects there).
+
+When `frontend/dist/` is present, the FastAPI service serves the built app directly at http://localhost:8000/ui.
 
 ## Structure
+
 | Path | Contents |
 |---|---|
-| `src/api/types.ts` | Response shapes returned by the API |
-| `src/api/client.ts` | One function per API endpoint |
-| `src/components/` | Layout, table, drawer and shared UI elements |
-| `src/pages/` | Buy plan, Test a change, Pull-forward, Capacity, Export, Data & checks |
-| `src/lib/` | Formatting helpers and the selected-run state |
-
-Planned capabilities are switched on through the API's `/features` endpoint as they are delivered.
+| `src/api/types.ts` | API response TypeScript interfaces |
+| `src/api/client.ts` | Typed HTTP client helpers |
+| `src/components/` | Navigation layout, data table, drawer, assistant, and shared UI primitives |
+| `src/pages/` | Buy plan, scenarios, pull-forward, capacity, forecast, network, coverage, optimizer, delay simulation, disruption drill, benchmark, export, and validation checks |
+| `src/lib/` | Formatting, run selection, theme, and local delay-phrase parser |

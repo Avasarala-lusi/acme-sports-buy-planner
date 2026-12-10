@@ -1,8 +1,8 @@
-"""KPIs and the comparison against the as-is reference plan.
+"""KPIs and comparison against the as-is reference plan.
 
-Client's proposed metrics: production cost, units arriving on time, unresolved demand.
+Core metrics: production cost, units arriving on time, and unresolved demand.
 The "as-is" reference uses the factory assignments in the supplied data and buys every
-requisition in the run it appears, with no rules applied.
+requisition in the run it appears, with no planning rules applied.
 """
 import pandas as pd
 
@@ -80,11 +80,11 @@ def comparison_table(planner: Planner, run_ids: list[str] | None = None) -> pd.D
 
 
 def baseline_evaluation(planner: Planner) -> pd.DataFrame:
-    """Client (Oct 2026): evaluate against the baseline in fact_purchase_requisitions (assigned_factory,
-    backup_triggered) on the same requisitions and the same demand volume.
+    """Evaluate against the reference baseline in fact_purchase_requisitions (assigned_factory,
+    backup_triggered) on the same bought requisitions and demand volume.
 
-    'Same requisitions' are the ones our plan buys. The baseline places each at its supplied factory with its own
-    lead times, starting on the PO date of the run it appeared in; our plan places it where and when our lot does.
+    The baseline places each requisition at its supplied factory with its own lead times,
+    starting on the PO date of the run it appeared in; our plan places it where and when our lot does.
     """
     import numpy as np
 
@@ -105,8 +105,7 @@ def baseline_evaluation(planner: Planner) -> pd.DataFrame:
     prs = planner.prs.loc[ids]
     po = prs["run_id"].map(planner.runs.set_index("run_id")["po_execution_date"]).map(pd.Timestamp)
     lt = prs["manufacturing_lead_time"] + prs["transportation_lead_time"]
-    release = prs["rdd_original"] - pd.to_timedelta(lt, unit="D")
-    base_start = list(po)  # client: production starts on the PO execution date
+    base_start = list(po)  # production starts on the PO execution date
     base_arrival = pd.Series(base_start, index=prs.index) + pd.to_timedelta(lt, unit="D")
 
     def spread(ledger):

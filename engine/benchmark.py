@@ -14,7 +14,6 @@ import pandas as pd
 
 from engine.accounting import accounting_report, rule_violations
 from engine.optimizer import RollingOptimizer, evaluate_as_is
-from engine.planner import Planner
 from engine.rules.exclusion import forecast_excluded
 
 
@@ -59,8 +58,6 @@ def plan_kpis(planner, ids):
         cost_per_unit_usd=cost/bought if bought else 0., on_time_units=ontime_qty, late_units=bought-ontime_qty,
         on_time_pct_of_bought=ontime_qty/bought*100 if bought else 0.,
         on_time_pct_of_firm=ontime_qty/total*100 if total else 0.,
-        # Legacy shape retained for the disabled disruption consumer. Current UI
-        # omits probability metrics; these are deterministic planned units only.
         expected_on_time_units=ontime_qty, expected_on_time_pct_of_bought=ontime_qty/bought*100 if bought else 0.,
         backup_units_pct=backup/bought*100 if bought else 0.,
         peak_utilization_pct=float(capacity['utilization_pct'].max()) if len(capacity) else 0.,
@@ -78,7 +75,7 @@ def validate_plan(planner):
 
 
 def select_weight(candidates):
-    """Team heuristic using *only* captured tuning outcomes, never profit or test data."""
+    """Select an optimizer weight using tuning-period outcomes only."""
     ordered = sorted(candidates, key=lambda a:a['weight'])
     valid = [a for a in ordered if a['validation']['passed']]
     if not valid: return None, []
@@ -193,7 +190,7 @@ def network_results(planner, cache_weights=False):
     all_units=float(planner.prs['requested_qty'].sum())
     eligible_units=float(planner.prs.loc[ids,'requested_qty'].sum())
     return dict(seasons=seasons,tuning_seasons=tuning,test_seasons=test,weights=weights,selected_weight=chosen,
-        selection_rule='Team heuristic: prefer additional planned on-time units when their marginal production cost is no more than the prior production cost per bought unit; tuning data only',
+        selection_rule='Marginal-cost rule: prefer additional planned on-time units when their marginal production cost is no more than the prior production cost per bought unit (tuning period only)',
         selection_steps=steps,approaches=approaches,plans=plans,
         universe=dict(lots=0,requisitions=len(ids),units=eligible_units,from_review_lots=0,all_units=all_units,
                       excluded_units=all_units-eligible_units),

@@ -166,21 +166,15 @@ def test_impact_endpoint(client):
     assert r["price_per_unit_usd"] == 21 and r["by_market"] and r["top_customers"]
 
 
-def test_extension_endpoints(client):
+def test_feature_flags_and_network_endpoint(client, monkeypatch):
+    from api import main
     f = client.get("/features").json()
-    assert not any(f[k] for k in ["data_health"])
     assert f["optimizer"] and f["benchmark"] and f["risk"] and f["drill"]
     assert f["forecast"] and f["ask"]
-    for path in ["/data-health"]:
-        assert client.get(path).status_code == 409
-
-
-def test_released_network_endpoint_does_not_enable_other_prototypes(client, monkeypatch):
-    from api import main
+    assert "data_health" not in f
     monkeypatch.setattr(main, "_network_results", lambda: {"complete": True, "service_basis": "Planned on-time units"})
     r = client.get("/network-plans")
     assert r.status_code == 200 and r.json()["complete"]
-    assert client.get("/data-health").status_code == 409
 
 
 def test_released_risk_reports_automatic_purchases(client):
@@ -197,7 +191,7 @@ def test_released_risk_reports_automatic_purchases(client):
 
 def test_released_drill_endpoint(client, monkeypatch):
     from api import main
-    from tests.test_client_clarifications import small_planner
+    from tests.conftest import small_planner
 
     sample = small_planner(capacity=850)
     monkeypatch.setitem(sample.cfg["features"], "drill", True)

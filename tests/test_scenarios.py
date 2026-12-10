@@ -8,7 +8,7 @@ from tests.conftest import needs_data
 
 pytestmark = needs_data
 RUN = "MRP-WK019"
-HELD = "KEY-AMAZON"  # largest account in this run (data v5 names every DTC account)
+HELD = "KEY-AMAZON"  # largest account in this run
 
 
 def test_hold_customer_removes_exactly_their_units(planner):

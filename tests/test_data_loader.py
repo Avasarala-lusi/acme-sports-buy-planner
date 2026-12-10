@@ -17,7 +17,7 @@ def test_loads_all_tables():
     data = load_data()
     assert set(data.tables) == set(TABLES)
     assert len(data.runs) == 100
-    assert len(data.prs) == 25_141  # data v5
+    assert len(data.prs) == 25_141
     assert data.prs["customer_id"].notna().all()
 
 
@@ -39,7 +39,7 @@ def test_all_known_findings_are_reported():
     issues = " ".join(load_data().issues)
     for text in ["above 100% capacity", "no loops and ends at ACME-CN04", "backups differ"]:
         assert text in issues, text
-    # fixed in data v5: every order has a customer record, C-rated customers have orders, no backup loop
+    # Every order has a customer record, C-rated customers have orders, and no backup loop exists.
     for text in ["no customer record", "C-rated customers have no sales orders", "form a loop"]:
         assert text not in issues, text
 
