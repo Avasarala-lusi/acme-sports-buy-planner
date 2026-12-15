@@ -15,8 +15,10 @@ def client(tmp_path_factory):
     from engine.overrides import OverrideStore
 
     path = tmp_path_factory.mktemp("overrides") / "overrides.json"
+    original = main.store
     main.store = lambda: OverrideStore(path)  # keep test decisions out of the real file
-    return TestClient(main.app)
+    yield TestClient(main.app)
+    main.store = original
 
 
 def test_reference_endpoints(client):
