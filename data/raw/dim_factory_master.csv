@@ -1,0 +1,7 @@
+factory_id,country,specialization,certified_categories,certified_article_prefixes,weekly_capacity_units,mfg_lt_min_days,mfg_lt_max_days,trans_lt_min_days,trans_lt_max_days,cost_multiplier,backup_factory
+ACME-VN01,Vietnam,Footwear – Technical & Performance,footwear,FW|SH|TR,18000,45,65,60,75,1.1,ACME-ID03
+ACME-BD02,Bangladesh,Apparel – Basics & Jerseys,apparel,AP|JS|TK,25000,30,50,65,80,0.82,ACME-IN06
+ACME-ID03,Indonesia,Footwear – Lifestyle & Apparel Outerwear,footwear|apparel,BT|FW|HD,12000,40,60,60,75,0.95,ACME-CN04
+ACME-CN04,China,Both – Premium & Complex,footwear|apparel,FW|SH|TR|BT|AP|JS|TK|HD,20000,35,55,58,72,1.15,
+ACME-TR05,Turkey,Apparel – Fast Turnaround & Technical,apparel,AP|TK|HD,15000,25,40,28,42,1.05,ACME-BD02
+ACME-IN06,India,Apparel – Basics (Backup Only),apparel,AP|JS|TK,20000,35,55,62,78,0.88,ACME-CN04

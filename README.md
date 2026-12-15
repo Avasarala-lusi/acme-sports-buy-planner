@@ -52,7 +52,7 @@ cd ..
 
 ## Input data verification
 
-Place the nine input CSVs directly in `data/raw/` (kept local and excluded from Git):
+The nine data-v5 input CSVs are included in `data/raw/` (committed for the course submission):
 
 | File | Expected rows |
 |---|---:|

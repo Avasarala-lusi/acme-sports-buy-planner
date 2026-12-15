@@ -1,0 +1,1290 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{amsmath,amssymb}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage[compact]{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{navy}{HTML}{1F3A5F}
+\definecolor{accent}{HTML}{C8641E}
+\definecolor{soft}{HTML}{EEF2F6}
+\definecolor{quiet}{HTML}{5A6573}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{3pt}
+\setlist{itemsep=1pt,topsep=2pt}
+\renewcommand{\arraystretch}{1.12}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+
+\titleformat{\section}{\Large\bfseries\color{navy}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{navy}}{\thesubsection}{0.5em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{quiet}Acme Sports Buy Planner \textperiodcentered{} Project Handbook}
+\fancyhead[R]{\small\color{quiet}Team Vantage}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\keybox}[1]{\par\noindent\colorbox{soft}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small #1}}\par}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\begin{document}
+
+% ================================================================ title page
+\begin{titlepage}
+\thispagestyle{empty}
+\vspace*{1.2cm}
+{\color{quiet}\small UNIVERSITY AT BUFFALO \quad\textbullet\quad GLOBANT INDUSTRY PROJECT \quad\textbullet\quad FALL 2026}\\[2.2cm]
+{\color{navy}\fontsize{30}{36}\selectfont\bfseries Acme Sports\\[4pt] Buy Planner}\\[10pt]
+{\Large Project Handbook}\\[6pt]
+{\color{accent}\rule{0.35\linewidth}{1.5pt}}\\[1.2cm]
+{\large A rule-based buy-planning engine, decision-support web application,\\ demand forecast and network optimizer for a multi-factory sportswear supply chain}\\[2.6cm]
+
+\begin{tabular}{@{}ll@{}}
+\textbf{Team} & Team Vantage \\
+\textbf{Members} & Akshay Mohan Revankar \\
+ & Lusi Zhang \\
+ & Dilip Nallamasa \\[4pt]
+\textbf{Client mentor} & Roberto Contreras, Globant \\
+\textbf{Project period} & September 25 -- November 2026 \\
+\textbf{Data} & Client dataset v5 (100 weekly MRP runs) \\
+\textbf{Repository} & \href{https://github.com/AkshayRevankarDev/acme-sports-buy-copilot}{\code{github.com/AkshayRevankarDev/acme-sports-buy-copilot}} \\
+\textbf{Document date} & December 14, 2026 \\
+\end{tabular}
+
+\vfill
+{\small\color{quiet}Charts of the data show aggregates only; no individual client records are reproduced. Measured
+results are taken from the project's release documentation. Acme Sports is the synthetic company of the
+Globant case study.}
+\end{titlepage}
+
+% ================================================================ abstract + contents
+\section*{Abstract}
+Acme Sports designs footwear and apparel but owns no factories. Every week it receives purchase requisitions
+from wholesale customers and from its own stores and websites in seven markets, and it must decide which of
+them to buy, when, in what quantity and at which of six contract factories, with lead times of two to four
+months. The client supplied a six-rule buying specification and 100 weeks of synthetic planning data.
+
+We built a planning engine that replays all 100 weekly runs in order, applies the six rules, factory
+certification and a rolling capacity ledger, and explains every decision in plain language. Around it we built
+a web application for planners: weekly drafts and formal buying runs, Go/No-Go decisions, what-if scenarios,
+capacity-driven pull-forward, exports in the required output format, a demand and load forecast, a
+cost-versus-service optimizer and a planner benchmark. Every requisition in the data ends in exactly one outcome,
+no automatic purchase exceeds 100\% of a factory's weekly capacity, and the final release passes 197 automated
+tests. The data shows that firm demand exceeds the network's weekly capacity in 59 of 131 delivery weeks, so the
+central question is not how to buy more cheaply but how to make capacity trade-offs visible and decidable.
+This handbook documents the problem, the data, the design, the results, the validation, how we ran the project
+and what remains open.
+
+\tableofcontents
+\newpage
+
+% ================================================================ 1
+\section{Executive summary}
+
+\keybox{\textbf{In one paragraph.} The engine turns weekly requisitions into purchase lots that respect all six
+client rules and never overload a factory. Where demand exceeds capacity it does not hide the problem: the lot
+goes to a planner with the failed checks shown. The optimizer, released as a read-only comparison, buys 12\% more
+units than the rule engine at a lower cost per bought unit, at the price of more backup production and higher
+total spending.}
+
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Measure (data v5)} & \textbf{Value} \\
+\midrule
+Requisitions replayed / units & 25,141 / 17.55M \\
+Weekly MRP runs processed & 100 \\
+Buying runs under the provisional mid/end-of-month calendar & 46 \\
+Requisitions with exactly one outcome & 100\% (accounting check passed) \\
+Automatic factory-weeks above 100\% capacity & 0 \\
+Delivery weeks in which firm demand exceeds network capacity & 59 of 131 \\
+Automated tests passing (final release) & 197 in 15 pytest modules \\
+Forecast WAPE, final held-out period (stage-average default) & 22.5\% \\
+Eligible units planned on time, rule engine $\rightarrow$ optimizer & 38.8\% $\rightarrow$ 44.3\% \\
+Cost per bought unit, rule engine $\rightarrow$ optimizer & \$89.55 $\rightarrow$ \$86.44 \\
+\bottomrule
+\end{tabular}
+\caption{Headline results. Forecast and optimizer results: the team's November 5 release measurements (those
+release notes were archived in the final repository); capacity comparison: computed from data v5.}
+\end{table}
+
+\subsection*{Main contributions}
+\begin{enumerate}
+  \item A deterministic, fully configurable implementation of the six client rules with complete accounting:
+        every requisition is traced from arrival to a single outcome, with a written reason for each decision.
+  \item A capacity model that checks every assignment \emph{including the lot being assigned}, enforces a hard
+        100\% ceiling and routes infeasible demand to a planner instead of buying it silently.
+  \item Planner tooling for the decisions the rules cannot make: Go/No-Go overrides that replay through later
+        weeks, what-if scenarios and capacity-driven pull-forward with jointly tested moves.
+  \item A leakage-free demand and load forecast with a held-out evaluation, and a rolling mixed-integer optimizer
+        with an earlier-seasons-only benchmark protocol.
+  \item A validation discipline: accounting checks, 197 automated tests, an internal review whose five findings
+        were each reproduced, fixed and regression-tested, and documents generated from the engine itself.
+\end{enumerate}
+
+% ================================================================ 2
+\section{Problem and context}
+
+\subsection{The business}
+Acme Sports sells footwear and apparel in seven markets (the United States, Mexico, Brazil, Argentina, Chile,
+Colombia and Peru) through two channels. \textbf{Wholesale} customers are retailers and distributors that resell the
+products. \textbf{Direct-to-consumer} (DTC) demand comes from Acme's own websites and stores and from three key
+accounts. Production is outsourced to six factories in Vietnam (VN01), Bangladesh (BD02), Indonesia (ID03), China
+(CN04), Turkey (TR05) and India (IN06). Each article may only be made at factories certified for it.
+
+Making and shipping a lot takes 60 to 134 days (108.6 on average), so purchases are committed months before the
+goods are needed. Planners must decide, for thousands of requests a month:
+\begin{itemize}
+  \item \textbf{when} to buy: too early ties up cash and warehouse space, too late misses the requested delivery date (RDD);
+  \item \textbf{how much}: factories impose minimum order and production quantities;
+  \item \textbf{where}: factories have finite weekly capacity, and a backup factory may cost more or be slower;
+  \item \textbf{whether}: some wholesale demand is only a forecast without a confirmed order.
+\end{itemize}
+Today this is done with rigid rules and spreadsheets, which are slow, hard to audit, and cannot answer questions
+such as ``what happens if this factory is two weeks late?''.
+
+\subsection{The planning cycle}
+Acme's planning system runs once a week. Each MRP run has a fixed timeline, recorded in the run log: the demand
+data is \emph{frozen}, an as-is plan is produced, planners take \emph{Go/No-Go} decisions, purchase orders are
+\emph{executed}, they are transmitted to the factories, and the factories \emph{confirm} by a deadline. Each run also
+belongs to a season (FW25, SS26, FW26, SS27), a product-range version (V1 to V3) and a mid-month or end-of-month
+buying window. Our engine follows exactly this calendar.
+
+\subsection{The six rules}
+The client specification defines six buying rules plus factory rules. We implemented them as written and
+recorded every interpretation as a configurable setting (Appendix~\ref{app:config}).
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Rule} & \textbf{Meaning} \\
+\midrule
+1. Purchase window & Release date $=$ RDD $-$ manufacturing lead time $-$ transport lead time. Buy when the release
+  date falls before the next buying window; otherwise wait. \\
+2. 15-day grouping & Requisitions for the same article and market whose RDDs lie within 15 days form one lot. \\
+3. Minimum quantities & MOQ 300 units per article and market; MPQ 1,200 (apparel) or 2,400 (footwear) per
+  article and factory in a buying window. \\
+4. Piggyback & A lot within 5\% of a minimum pulls whole future requisitions forward to reach it, recording the
+  source window. \\
+5. Forecast exclusion & Wholesale demand without a confirmed sales order is not bought, except Early Buy articles. \\
+6. Last chance & Articles in their final production window are bought in full now. \\
+Factory rules & Certified factories only; route to the certified backup when a factory reaches 85\%. \\
+\bottomrule
+\end{tabularx}
+\caption{The client's buying rules.}
+\end{table}
+
+\subsection{Scope, success criteria and assessment}
+The required deliverables were the rule engine, the factory model, a what-if simulator, capacity-driven
+pull-forward analysis, a trend notebook with five analyses, the populated output table
+(\code{fact\_buy\_\allowbreak plan\_suggestions}), documentation and a live demonstration. The specification weights
+them as follows: rules 25\%, factory model 15\%, simulator 15\%, pull-forward 15\%, trend analysis 15\%, code
+quality 10\% and presentation 5\%.
+
+With the client we agreed four success criteria at the scoping review: (1) valid recommendations, meaning every
+bought lot uses a certified factory, one article and one market, meets MOQ or carries a warning, and respects the
+grouping window; (2) complete accounting, meaning every requisition has exactly one outcome and units add up;
+(3) correct scenarios, checked against hand calculations; and (4) a comparison with a reference plan.
+
+Beyond the required scope we added a demand and load forecast, a network optimizer, a planner benchmark, a
+plan-coverage (delivery-impact) analysis, a delay simulation, a disruption drill and a plain-English assistant.
+
+% ================================================================ 3
+\section{Data}
+
+\subsection{The dataset}
+The client supplied nine tables. We worked on version 5, received on October 12, 2026, after earlier versions
+surfaced gaps that we reported back.
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lLr@{}}
+\toprule
+\textbf{Table} & \textbf{Content} & \textbf{Rows} \\
+\midrule
+\code{fact\_purchase\_requisitions} & Demand requests: article, size, market, channel, customer, quantity, RDD,
+  supplied factory, lead times & 25,141 \\
+\code{fact\_sales\_orders} & Confirmed orders linked to requisitions, with net sales value & 17,845 \\
+\code{fact\_mrp\_run\_log} & The 100 weekly runs and their timeline dates & 100 \\
+\code{fact\_factory\_utilization} & Static weekly utilisation per factory & 600 \\
+\code{dim\_article\_master} & 40 articles: category, primary/backup factory, lead times, cost, flags & 40 \\
+\code{dim\_factory\_master} & 6 factories: capacity, lead-time ranges, cost multiplier, backup & 6 \\
+\code{dim\_factory\_article\_matrix} & Certification of each factory--article pair & 240 \\
+\code{dim\_customer\_master} & Customers, channel, markets, segment, credit rating & 67 \\
+\code{fact\_buy\_plan\_suggestions} & Output table to populate (empty template) & 0 \\
+\bottomrule
+\end{tabularx}
+\caption{Client tables (data v5).}
+\end{table}
+
+\noindent The keys tie the tables together: a requisition references an article, a customer and a run; a sales
+order references a requisition; certification links articles to factories. The 100 runs span August 2025 to June
+2027 and cover four seasons (26, 26, 27 and 21 weeks); 55 runs are mid-month and 45 end-of-month buying windows.
+The 40 articles are split evenly between footwear and apparel.
+
+\subsection{Demand profile}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\linewidth]{fig/data_weekly_demand.pdf}
+\caption{Requested units per weekly MRP run, coloured by season. Fall/Winter peaks dominate; the largest run (week 72)
+requests 534,298 units. Season totals: FW25 5.39M, SS26 3.21M, FW26 6.12M, SS27 2.84M units.}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\linewidth]{fig/data_markets.pdf}
+\caption{Requested units by market and channel. Brazil and Mexico are the largest markets; DTC carries roughly
+40\% of units in every market.}
+\end{figure}
+
+\noindent Wholesale accounts for 15,124 requisitions, of which 51.8\% carry a confirmed sales order; all 10,017
+DTC requisitions carry one. Confirmation rises as a season's range matures (Figure~\ref{fig:cov}), which is why
+Rule~5 excludes so much early-season wholesale demand.
+
+\begin{figure}[H]\centering
+\begin{subfigure}{0.48\linewidth}\includegraphics[width=\linewidth]{fig/data_leadtime.pdf}
+\caption{Total lead time per article (60--134 days).}\end{subfigure}\hfill
+\begin{subfigure}{0.48\linewidth}\includegraphics[width=\linewidth]{fig/data_coverage.pdf}
+\caption{Wholesale requisitions with an order.}\label{fig:cov}\end{subfigure}
+\caption{Lead times and order confirmation.}
+\end{figure}
+
+\subsection{Factories and capacity}
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}llLrccr@{}}
+\toprule
+\textbf{Factory} & \textbf{Country} & \textbf{Specialisation} & \textbf{Units/wk} & \textbf{Mfg (d)} &
+  \textbf{Transit (d)} & \textbf{Cost} \\
+\midrule
+VN01 & Vietnam & Footwear: technical and performance & 18,000 & 45--65 & 60--75 & 1.10 \\
+BD02 & Bangladesh & Apparel: basics and jerseys & 25,000 & 30--50 & 65--80 & 0.82 \\
+ID03 & Indonesia & Footwear lifestyle, apparel outerwear & 12,000 & 40--60 & 60--75 & 0.95 \\
+CN04 & China & Both: premium and complex & 20,000 & 35--55 & 58--72 & 1.15 \\
+TR05 & Turkey & Apparel: fast turnaround, technical & 15,000 & 25--40 & 28--42 & 1.05 \\
+IN06 & India & Apparel basics (backup only) & 20,000 & 35--55 & 62--78 & 0.88 \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Network}} & \textbf{110,000} & & & \\
+\bottomrule
+\end{tabularx}
+\caption{Factory master (data v5). Cost is the multiplier applied to an article's unit cost.}
+\end{table}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[f/.style={draw=navy,rounded corners=3pt,minimum width=1.5cm,minimum height=0.7cm,font=\small},
+  arr/.style={-{Stealth[length=2mm]},thick,draw=quiet}]
+\node[f] (tr) {TR05};
+\node[f,right=0.8cm of tr] (bd) {BD02};
+\node[f,right=0.8cm of bd] (in) {IN06};
+\node[f,right=0.8cm of in,draw=accent,fill=soft] (cn) {CN04};
+\node[f,above=0.5cm of in] (id) {ID03};
+\node[f,left=0.8cm of id] (vn) {VN01};
+\draw[arr] (tr)--(bd); \draw[arr] (bd)--(in); \draw[arr] (in)--(cn);
+\draw[arr] (vn)--(id); \draw[arr] (id)-|(cn);
+\node[right=0.2cm of cn,font=\scriptsize,text=quiet,align=left] {last resort,\\no backup};
+\end{tikzpicture}
+\caption{The factory-level backup chain in data v5. Every supplied backup assignment in the data follows it.}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\linewidth]{fig/data_demand_vs_capacity.pdf}
+\caption{Firm demand (DTC plus order-backed wholesale) by requested delivery week against the network's weekly
+capacity. Demand exceeds capacity in 59 of 131 delivery weeks, concentrated in the Fall/Winter peaks. This is the
+fact that shapes every later result.}
+\end{figure}
+
+\subsection{Data quality findings}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}LL@{}}
+\toprule
+\textbf{Finding} & \textbf{How we handled it} \\
+\midrule
+100 weekly runs supplied; the specification mentions 52 & Client decision: use all 100 weeks \\
+317 of 600 factory-weeks above 100\% in the static utilisation table (maximum 2,303\%) &
+  The engine ignores that table and keeps its own rolling capacity ledger (client decision) \\
+Article-level and factory-level backups differ for 30 of 40 articles & Factory chain by default; article-level routing
+  is one setting away \\
+v4 had loops in the factory backup chain (VN01 $\to$ ID03 $\to$ CN04 $\to$ VN01, BD02 $\leftrightarrow$ IN06) &
+  Reported; fixed in v5; the loader still detects loops \\
+v4 had 9,946 DTC orders without a customer and no orders for C-rated customers & Reported; fixed in v5 \\
+Channel stored as 1/2 instead of ``01''/``02'' & Normalised on load \\
+Specification example says ID03 costs 15\% more than VN01; the factory table says 0.95 vs 1.10 & Factory table
+  used; flagged to the client \\
+No promised versus actual delivery dates & Delivery risk can only be simulated, not learned \\
+\bottomrule
+\end{tabularx}
+\caption{Data findings and their handling.}
+\end{table}
+
+\noindent The loader also verifies that all keys are unique, every requisition references a known article and
+customer, every supplied assignment is certified, sales orders and requisitions name the same customer, and every
+RDD falls after its run date. Findings are reported in the application rather than stopping the load.
+
+% ================================================================ 4
+\section{System architecture}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[
+  box/.style={draw=navy,rounded corners=3pt,minimum width=3.1cm,minimum height=0.95cm,align=center,font=\small},
+  ext/.style={box,draw=accent},
+  arr/.style={-{Stealth[length=2.2mm]},thick,draw=quiet}]
+\node[box] (data) {Client CSVs\\\scriptsize data v5, local only};
+\node[box,right=0.9cm of data] (load) {Data loader\\\scriptsize validation, findings};
+\node[box,right=0.9cm of load] (cfg) {Configuration\\\scriptsize \code{thresholds.yaml}};
+\node[box,below=0.9cm of load,minimum width=7.6cm,minimum height=1.25cm,fill=soft] (eng)
+  {\textbf{Planning engine}\\\scriptsize six rules \textperiodcentered{} capacity ledger \textperiodcentered{} weekly replay \textperiodcentered{} accounting};
+\node[box,below left=0.9cm and -1.6cm of eng] (sim) {What-if \& overrides};
+\node[box,right=0.35cm of sim] (pf) {Pull-forward};
+\node[ext,right=0.35cm of pf] (fc) {Forecast};
+\node[ext,right=0.35cm of fc] (opt) {Optimizer \&\\benchmark};
+\node[box,below=0.9cm of pf,xshift=1.9cm,minimum width=6cm] (api) {FastAPI service\\\scriptsize 34 routes, exports};
+\node[box,below=0.8cm of api,minimum width=6cm,fill=soft] (ui) {React web application\\\scriptsize 14 planner pages};
+\draw[arr] (data) -- (load);
+\draw[arr] (cfg) |- (eng);
+\draw[arr] (load) -- (eng);
+\draw[arr] (eng.south) ++(-2.6,0) -- (sim.north);
+\draw[arr] (eng.south) ++(-0.9,0) -- (pf.north);
+\draw[arr] (eng.south) ++(0.9,0) -- (fc.north);
+\draw[arr] (eng.south) ++(2.6,0) -- (opt.north);
+\draw[arr] (sim.south) |- (api.west);
+\draw[arr] (pf.south) -- ++(0,-0.45) -| ([xshift=-0.6cm]api.north);
+\draw[arr] (fc.south) -- ++(0,-0.45) -| ([xshift=0.6cm]api.north);
+\draw[arr] (opt.south) |- (api.east);
+\draw[arr] (api) -- (ui);
+\end{tikzpicture}
+\caption{Architecture. Orange boxes are the additions beyond the required scope.}
+\end{figure}
+
+\subsection{Design principles}
+\begin{itemize}
+  \item \textbf{One source of truth for rules.} Every threshold and client decision lives in
+        \code{config/\allowbreak thresholds.yaml}; nothing is hard-coded in the engine. Each setting is marked as a
+        client decision or a team assumption, and the application lists the assumptions still to confirm.
+  \item \textbf{Explain everything.} Every lot carries a plain-English reason for each rule that applied and a warning
+        for anything a planner should check.
+  \item \textbf{Never hide infeasibility.} Demand that cannot be bought within the rules stays visible with the
+        failed checks, instead of being dropped or bought over capacity.
+  \item \textbf{Automatic and manual are separate.} Planner decisions are stored apart from the automatic plan and
+        replayed on top of it; the automatic reference can always be restored.
+  \item \textbf{Reproducible.} The full plan is cached under a hash of the configuration, the engine source and the
+        input data, so any change rebuilds it automatically.
+\end{itemize}
+
+\subsection{Technology}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Layer} & \textbf{Technology} \\
+\midrule
+Engine & Python 3.12, pandas, PyYAML \\
+Optimisation & SciPy (HiGHS mixed-integer solver) \\
+Forecasting & scikit-learn, XGBoost, statsmodels (SARIMAX) \\
+Service & FastAPI, Uvicorn; Excel export with openpyxl \\
+Web application & React 18, TypeScript, Vite, TanStack Query, Recharts, Tailwind CSS, react-globe.gl \\
+Analysis & Jupyter notebook, matplotlib \\
+Quality & pytest (unit, integration, scenario and API tests) \\
+Collaboration & GitHub (branches, reviewed merges), Trello board, weekly client check-ins \\
+\bottomrule
+\end{tabularx}
+\caption{Technology stack.}
+\end{table}
+
+\subsection{Code organisation}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Module} & \textbf{Responsibility} \\
+\midrule
+\code{engine/data\_loader.py} & Load and validate the nine tables; report findings instead of failing \\
+\code{engine/calendar.py} & Buying windows, PO dates and production weeks \\
+\code{engine/capacity.py} & Rolling capacity ledger built from committed lots \\
+\code{engine/rules/} & Timing (Rule 1), grouping (2), quantities (3--4), exclusion (5--6), assignment \\
+\code{engine/planner.py} & Chronological replay: intake, drafts, buying runs, carry-forward \\
+\code{engine/accounting.py} & Complete-accounting and rule-violation checks \\
+\code{engine/overrides.py} & Saved Go/No-Go decisions, holds and factory switches \\
+\code{engine/pull\_forward.py} & Capacity-driven pull-forward (specification 3.3) \\
+\code{engine/forecast.py} & Demand and load forecast, backtests, seasonality tests \\
+\code{engine/optimizer.py}, \code{benchmark.py} & Rolling network optimizer and planner benchmark \\
+\code{engine/impact.py}, \code{metrics.py} & Plan coverage (delivery impact), KPIs and baseline evaluation \\
+\code{engine/risk.py}, \code{drill.py} & Delay simulation and disruption drill \\
+\code{engine/output.py} & \code{fact\_buy\_plan\_suggestions} and other output files; engine cache \\
+\code{engine/settings\_info.py} & Settings and thresholds shown on the Data \& checks page \\
+\code{sim/scenarios.py} & What-if scenarios \\
+\code{api/main.py} & FastAPI service and the built web application at \code{/ui} (\code{GET /} redirects there) \\
+\code{api/plain\_english.py} & Interprets plain-English questions into existing planning tools; never calculates or saves a plan \\
+\code{frontend/} & React web application \\
+\code{scripts/} & Input verification (\code{verify\_inputs.py}), plan runner (\code{run\_plan.py}) and plan reproduction (\code{reproduce\_plan.py}) \\
+\bottomrule
+\end{tabularx}
+\caption{Code organisation. The Python code base is about 6,900 lines, including about 2,000 lines of tests.}
+\end{table}
+
+% ================================================================ 5
+\section{The planning engine}
+
+\subsection{Weekly replay, drafts and buying runs}
+The engine processes the 100 weekly MRP runs in order, as a planner would have lived them. Each run takes in
+that week's new requisitions and carries forward everything not yet decided, so a requisition keeps its ID from
+arrival to outcome and can never be bought twice. Only \textbf{buying runs} commit purchases, reserve capacity
+and close requisitions. Every other run is a \textbf{draft}: the engine applies the full cascade as if the next
+window opened with the demand known that week, shows the result, then restores its state. Draft lots are numbered
+\code{D001}, committed lots \code{L001}; decisions can only be saved in buying runs.
+
+The buying calendar changed during the project. The client first described one buying window a month in the
+third week; after the midpoint the calendar moved to mid-month and end-of-month purchase dates, which matches the
+run log's own \code{MID}/\code{EOM} labels. The client's examples (October 28, November 11, November 25 and December
+9, 2026) are matched exactly; the formula for the remaining dates is a team default, which gives 46 buying runs
+in the 100 weeks.
+
+\begin{algorithm}[H]
+\caption{Chronological replay of the weekly runs}
+\begin{algorithmic}[1]
+\Require runs $r_1,\dots,r_{100}$ in order; configuration $\theta$; empty ledger $\mathcal{L}$; open pool $P=\emptyset$
+\For{each run $r_k$}
+  \State $P \gets P \cup \text{NewRequisitions}(r_k)$
+  \State apply Rule 5 to the new requisitions \Comment{unconfirmed wholesale $\to$ Future}
+  \If{$r_k$ is a buying run}
+    \State $\text{lots} \gets \text{Cascade}(P, \mathcal{L}, \theta)$ \Comment{Rules 6, 1, 2, factory, 3--4}
+    \State commit bought lots to $\mathcal{L}$; record outcomes; remove decided requisitions from $P$
+  \Else
+    \State $\text{draft} \gets \text{Cascade}(P, \text{copy}(\mathcal{L}), \theta)$; show it; restore state
+  \EndIf
+  \State run the accounting checks for $r_k$
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{The rule cascade}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[
+  st/.style={draw=navy,rounded corners=3pt,minimum width=2.0cm,minimum height=1.05cm,align=center,font=\scriptsize},
+  res/.style={draw=accent,rounded corners=3pt,minimum width=2.0cm,minimum height=0.7cm,align=center,font=\scriptsize,text=accent},
+  arr/.style={-{Stealth[length=2mm]},thick,draw=quiet}]
+\node[st] (r5) {\textbf{Rule 5}\\confirmed\\demand?};
+\node[st,right=0.22cm of r5] (r6) {\textbf{Rule 6}\\last chance?};
+\node[st,right=0.22cm of r6] (r1) {\textbf{Rule 1}\\due before next\\window?};
+\node[st,right=0.22cm of r1] (r2) {\textbf{Rule 2}\\group within\\15 days};
+\node[st,right=0.22cm of r2] (fac) {\textbf{Factory}\\certified, load\\with lot $<$85\%?};
+\node[st,right=0.22cm of fac] (r3) {\textbf{Rules 3--4}\\MOQ / MPQ,\\piggyback};
+\node[res,below=0.55cm of r5] (o5) {Future};
+\node[res,below=0.55cm of r6] (o6) {due now};
+\node[res,below=0.55cm of r1] (o1) {wait};
+\node[res,below=0.55cm of fac] (of) {planner review};
+\node[res,below=0.55cm of r3] (o3) {wait / unresolved};
+\node[draw=navy,fill=soft,rounded corners=3pt,minimum width=1.5cm,minimum height=0.7cm,font=\scriptsize,right=0.22cm of r3] (b) {\textbf{bought}};
+\foreach \a/\b in {r5/r6,r6/r1,r1/r2,r2/fac,fac/r3,r3/b} \draw[arr] (\a) -- (\b);
+\foreach \a/\b in {r5/o5,r6/o6,r1/o1,fac/of,r3/o3} \draw[arr] (\a) -- (\b);
+\end{tikzpicture}
+\caption{The cascade applied in every run. Factory routing and the MPQ check repeat until the plan is stable.}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{Rule 5} is applied as demand arrives: wholesale requisitions without a sales order move to
+        \textit{Future}, unless the article is Early Buy. A last-chance request in conflict with unconfirmed demand
+        goes to planner review rather than being bought automatically.
+  \item \textbf{Rule 6} makes every open requisition of a last-chance article due in the current window.
+  \item \textbf{Rule 1} computes the release date at the primary factory and buys a requisition when that date falls
+        before the next buying window. Ties are broken in the client's order (October 29): last chance, release
+        date, RDD, highest net sales value, then order backing.
+  \item \textbf{Rule 2} groups due requisitions by article and market, anchored on the lot's earliest RDD, with a
+        strict 15-day span and no chaining. Markets are never mixed.
+  \item \textbf{Factory assignment} checks certification and capacity with the lot included (Section~\ref{sec:cap}).
+  \item \textbf{Rules 3--4} check MOQ per market and MPQ per article and factory within one buying window and one
+        15-day RDD band. A lot within 5\% of a minimum pulls whole future requisitions of the same article and market,
+        earliest RDD first, and records the source window. A lot still short waits for the next window if production
+        could still start on time; otherwise it is marked unresolved.
+\end{enumerate}
+Every lot records a plain-English reason for each rule that applied and a warning for anything a planner
+should check. Engine decisions are tagged \code{auto}; planner changes are tagged \code{manual}.
+
+\subsection{Factory assignment and capacity}\label{sec:cap}
+Capacity is a rolling ledger built from our own committed lots, not from the static utilisation table.
+A lot's production starts on the buying run's PO date, lasts its manufacturing time in calendar days, and its
+units are spread proportionally over the Monday-to-Friday days of that interval (start inclusive, completion
+exclusive, no holiday calendar). For each certified option the engine computes the busiest production week
+\emph{with the lot added}:
+\[
+  \text{load}_f(\ell) = \max_{w \in W(\ell)} \frac{U_{f,w} + q_{\ell,w}}{C_f}
+\]
+where $U_{f,w}$ is the units already committed at factory $f$ in week $w$, $q_{\ell,w}$ the lot's share of that
+week and $C_f$ the weekly capacity.
+
+\begin{algorithm}[H]
+\caption{Factory assignment for one lot $\ell$}
+\begin{algorithmic}[1]
+\Require lot $\ell$; primary $p$; backup chain $b_1,\dots,b_m$; ledger $\mathcal{L}$; soft limit $\tau=85\%$; hard limit $H=100\%$
+\State $F \gets [p, b_1, \dots, b_m]$ restricted to factories certified for $\ell$'s article
+\For{$f \in F$ in order}
+  \If{$\text{load}_f(\ell) < \tau$} \Return $f$ \EndIf
+\EndFor
+\State $f^\ast \gets \arg\min_{f \in F} \text{load}_f(\ell)$
+\If{$\text{load}_{f^\ast}(\ell) \le H$} \Return $f^\ast$ with warning ``above 85\%, within capacity''
+\Else \ \Return \textsc{PlannerReview}$(\ell)$ \Comment{not bought; failed checks shown}
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+\noindent Neither planner approvals nor last-chance status may assume overtime. At a factory other than a
+requisition's own, lead times are the arithmetic midpoint of that factory's range and are marked as estimates.
+Cost is quantity $\times$ unit cost $\times$ the factory's cost multiplier, and each lot also shows the cost
+difference against its primary factory and the factory load before and after the lot.
+
+\subsection{Outcomes, accounting and the review backlog}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Outcome} & \textbf{Meaning} \\
+\midrule
+Bought & In a lot committed in a buying run, within 100\% of capacity \\
+Planner review & In a lot no certified factory could take within 100\%; not bought until a planner decides \\
+Future & Rule 5: wholesale forecast without a confirmed order \\
+Unresolved (MOQ / MPQ) & Below a minimum and unable to wait for the next window \\
+Open (waiting) & Not yet due; carried forward to later runs \\
+\bottomrule
+\end{tabularx}
+\caption{Every requisition ends in exactly one outcome.}
+\end{table}
+
+\noindent The accounting check verifies that every requisition has one outcome, none appears in two lots, lot
+quantities equal their requisitions, units add up across outcomes, purchases are committed only in buying runs and
+no committed factory-week exceeds 100\%. Review and unresolved demand stay visible and are retried in later windows
+without reserving capacity. Each outstanding requisition appears once per run, keeps its ID and quantity, and can
+be searched by requisition, article or lot. Once a retried requisition's release date has passed it stays with the
+planner instead of being bought late automatically; an earlier version that bought such demand automatically had
+those lots arrive a median 45 days late, and the client asked for these conflicts to be surfaced instead.
+
+\subsection{An illustrative example}
+The following example uses invented numbers to show how one lot passes through the cascade. Five requisitions for one
+jacket arrive; making and shipping takes 110 days (45 + 65); the main factory is at 80\% and its certified backup at
+30\%; the next buying window opens on January 21.
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}llrlL@{}}
+\toprule
+\textbf{Req.} & \textbf{Market, channel} & \textbf{Units} & \textbf{RDD} & \textbf{What the engine does} \\
+\midrule
+A & Colombia, wholesale (order) & 855 & Apr 9 & Order by Dec 20, before the next window: due now (Rule 1) \\
+B & Colombia, DTC & 152 & Apr 22 & Due now; 13 days after A, so grouped with A into 1,007 units (Rule 2) \\
+C & Peru, wholesale (no order) & 111 & Apr 10 & No confirmed order: moved to Future (Rule 5) \\
+D & Chile, wholesale (order) & 290 & Apr 12 & Due now; 10 short of 300 and within 5\%, so 60 units are pulled from a May
+  Chile request, giving 350 (Rules 3--4) \\
+E & Colombia, wholesale (order) & 400 & Aug 15 & Can be ordered in April: waits (Rule 1) \\
+\bottomrule
+\end{tabularx}
+\caption{Illustrative example (invented numbers).}
+\end{table}
+
+\noindent For the Colombia lot, the main factory would reach 96\% with the lot, above 85\%, so the lot goes to the
+certified backup, which would reach 45\% and is cheaper. The backup's total for the article, 1,357 units, meets the
+1,200 apparel MPQ. Had the backup also been unable to stay within 100\%, the lot would have gone to planner review.
+
+% ================================================================ 6
+\section{Planner tools}
+
+\subsection{Go/No-Go decisions}
+The specification requires the tool to separate automatic decisions from manual ones. Decisions are saved
+separately and replayed on top of the automatic plan, so later windows see their effect on demand and capacity.
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Decision} & \textbf{Effect} \\
+\midrule
+Buy & On a review lot, approves it after rechecking eligibility, certification, MOQ/MPQ, grouping and the 100\% ceiling \\
+No-Go & Cancels the selected requisitions, frees their capacity, and keeps them out of later backlogs until reverted \\
+Delay & Postpones the lot by one window; later weeks replay without duplicate purchases \\
+Factory switch & Certified factories only; cost, lead time, arrival and load recomputed \\
+Customer hold & Removes one customer's units for one window; remaining demand stays actionable \\
+Revert & Restores the exact automatic plan for a lot or a whole week \\
+\bottomrule
+\end{tabularx}
+\caption{Planner decisions. Every change carries a note and is marked manual.}
+\end{table}
+
+\subsection{What-if scenarios}
+All scenarios run on a copy of the plan and change nothing until applied.
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Scenario} & \textbf{What it reports} \\
+\midrule
+Hold a customer & Units removed per lot, sales value at risk, lots falling below MOQ with a same-market fix that
+  never uses the held customer's own demand, reserves each requisition once, and is rechecked for MOQ, MPQ and load \\
+Delay production & Shift a factory's output by $N$ days: late lots, late units, affected customers, value at risk \\
+Switch factories & Certification check, cost and lead-time change, arrival, and capacity recomputed on a copy of the
+  ledger with the lot removed from its factory and added to the target \\
+\bottomrule
+\end{tabularx}
+\caption{What-if scenarios.}
+\end{table}
+
+\subsection{Pull-forward analysis}
+For a run, the engine projects each factory's load over the next four buying windows from committed lots plus
+known open demand at its primary factory, and reports both the average load and the \emph{busiest week}, because an
+average can hide one overloaded week. The average uses exactly the same weeks for units and for capacity.
+
+\begin{algorithm}[H]
+\caption{Capacity-driven pull-forward for one run}
+\begin{algorithmic}[1]
+\Require projected ledger $\mathcal{L}$; windows $w_1,\dots,w_4$; threshold $\tau=85\%$
+\State $\mathcal{L}' \gets \text{copy}(\mathcal{L})$
+\For{each window $w_j$ whose busiest week at factory $f$ reaches $\tau$}
+  \For{each article--market group $g$ at $f$ in $w_j$, largest first}
+    \State find the closest earlier window $w_i$ that can take $g$ on $\mathcal{L}'$
+    \If{capacity stays below $\tau$, market MOQ holds, MPQ holds in $w_i$ and in what stays in $w_j$}
+      \State accept the move and apply it to $\mathcal{L}'$ \Comment{later moves see this one}
+    \EndIf
+    \If{the busiest week of $w_j$ is now below $\tau$} \textbf{break} \EndIf
+  \EndFor
+\EndFor
+\State \Return accepted moves with units, busiest week before and after, and the cost of using the backup instead
+\end{algorithmic}
+\end{algorithm}
+
+\noindent Accepted pull-forward moves can be saved; they are exported and replayed like other planner decisions, and a
+duplicate acceptance is rejected.
+
+\subsection{Key performance indicators}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{KPI} & \textbf{Definition} \\
+\midrule
+Lots to buy & Committed lots in the window (draft lots in a draft week) \\
+Units & Units in bought lots \\
+Production cost & $\sum$ units $\times$ unit cost $\times$ factory cost multiplier \\
+Cost per unit & Production cost divided by units bought \\
+Units on time & Share of bought units whose expected arrival is on or before their RDD \\
+Routed to backup & Share of lots assigned to a factory other than the primary \\
+Needs review & Lots and units no certified factory could take within 100\% \\
+Factory load & Busiest production week at the assigned factory, including the lot \\
+\bottomrule
+\end{tabularx}
+\caption{KPI definitions used across the application.}
+\end{table}
+
+\subsection{Export}
+The plan is exported in the specification's \code{fact\_buy\_plan\_suggestions} format (suggestion ID, run, article,
+market, quantity, suggested RDD, factory, piggyback flag and source window), as CSV or Excel, per run or for all runs.
+Lots in review, No-Go and Delay are left out until a planner approves them. \code{suggested\_rdd} is the proposed
+arrival date (PO date + manufacturing + transport); the original RDD is kept separately.
+
+% ================================================================ 7
+\section{Trend analysis}
+The five analyses required by the specification are in \code{notebooks/trend\_analysis.ipynb}, run on all 100
+weeks. Each ends with the rule it informs.
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lLL@{}}
+\toprule
+\textbf{Analysis} & \textbf{Finding} & \textbf{Planning implication} \\
+\midrule
+1. Seasonal demand & Fall/Winter peaks are much higher than Spring/Summer; the largest week (72) requests
+  534,298 units. Peak-to-trough ratios are 13--22$\times$ across markets & Check capacity before peaks;
+  check MOQ in quiet periods (Rules 1--3) \\
+2. Factory pressure & CN04, VN01 and ID03 reach the 85\% threshold most often; backup routing is recorded for
+  68.8\% of requisitions at factories at or above 85\% (correlation 0.76) & Check primary load and certified
+  backups before assigning demand \\
+3. Pull-forward map & Screening finds about 207,800 units of possible redistribution under a 100\% ceiling;
+  20.8\% of groups at busy factories are below 300 units & Reserve destination capacity once; recheck MOQ/MPQ
+  after every move \\
+4. Forecast vs.\ firm & 51.8\% of wholesale requisitions have an order, rising from 46.7\% (V1) to 56.7\% (V3);
+  forecast-only demand is worth an estimated \$155--351M per season & Apply Rule 5; show the value of
+  excluded demand when reviewing exceptions \\
+5. Sales value and credit & A-rated customers hold 79.8\% of order value, B-rated 17.5\%, C-rated 2.7\% (about
+  \$66.5M, concentrated in Mexico) & Use C-rated accounts to exercise the customer-hold scenario \\
+\bottomrule
+\end{tabularx}
+\caption{Trend analysis findings (data v5).}
+\end{table}
+
+\noindent Two cautions from the notebook carry into the engine. The static utilisation figures describe the data
+generator's run-level pressure, not physical production, so they motivate the engine's own ledger rather than
+replace it. And a screening estimate of movable volume is not a confirmed pull-forward: actual moves must select
+eligible requisitions and recheck timing, capacity and minimums, which is what the pull-forward algorithm does.
+
+% ================================================================ 8
+\section{Demand and load forecast}
+At any run the plan only knows the requisitions received so far, yet new ones keep arriving and reach production
+about three months later. The forecast estimates that unseen demand per primary factory, 17 weeks ahead, and turns
+it into projected factory load.
+
+\subsection{Target, features and leakage control}
+The target is eligible weekly requisition intake per primary factory; unconfirmed wholesale demand is excluded,
+since Rule 5 moves it to Future. Features are the buying stage (season type, range version, weeks into the stage),
+the same stage in earlier seasons, the same week last year, the recent level, the horizon and the factory. The
+buying-stage calendar is known in advance; actual future demand is never a feature. A regression test scrambles all
+weeks after the forecast origin and checks that nothing changes, and future actuals are hidden from the operational
+interface.
+
+\subsection{Seasonality}
+Weekly intake shows a lag-52 autocorrelation of 0.43 against a white-noise bound of about 0.20, and differs strongly
+between buying stages (Kruskal--Wallis $p \approx 7\times10^{-17}$) and calendar months ($p \approx 8\times10^{-15}$);
+stage means differ about 12-fold. With fewer than two annual cycles these are exploratory signals, and an STL
+decomposition is reported as indicative only.
+
+\subsection{Model selection and evaluation}
+Eight methods were compared by walk-forward backtest with the weighted absolute percentage error
+\[
+  \text{WAPE} = \frac{\sum_t |y_t - \hat y_t|}{\sum_t y_t}.
+\]
+Selection used complete 17-week horizons at origins 40, 44, 48, 52, 56, 60 and 64. Weeks 84--100 were reserved and
+forecast once from week 83; their outcomes do not influence selection.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\linewidth]{fig/forecast_wape.pdf}
+\caption{Forecast error by method. Gradient boosting won selection but not the held-out period; the
+stage-average default did best there, so it stays the default.}
+\end{figure}
+
+\noindent The learned models (Extra Trees, Random Forest, XGBoost, gradient boosting) learn a correction to the
+stage-average baseline from past-only examples; SARIMAX is AR(1) with the buying stages as regressors, because a
+52-week seasonal term needs more history than 100 weeks provide. Tree models fall back to the stage baseline on
+57\% of selection rows and SARIMAX on 21\%, which is why they cannot yet beat it: each buying stage has occurred at
+most twice. We kept the default rather than tuning on the final period, and report that limitation.
+
+\subsection{Uncertainty and load projection}
+Ranges come from each method's own past forecast errors per horizon band, using only errors known at the origin;
+with fewer than 30 errors an assumed 60--140\% range is used and labelled. The default's held-out coverage was
+74.5\% per factory-week against a nominal 80\%. Forecast intake is projected to purchase dates using observed
+release lags (13 weeks by default when a factory has no history), produced from the window's PO date over the
+article-master manufacturing time, and shown as a third layer beside committed load and known open demand.
+No projected production starts before its predicted intake date, and forecasts never create purchases or reserve
+capacity. A window is flagged early when its busiest week is below 85\% on known demand but reaches 85\% with the
+forecast; the warning is advisory and never blocks a feasible purchase.
+
+% ================================================================ 9
+\section{Cost-versus-service optimizer and benchmark}
+
+\subsection{Why an optimizer}
+The rule engine assigns one lot at a time along a fixed backup chain. That is transparent but greedy: a lot can be
+pushed to review while a certified factory outside the chain still has room, and an early lot can take capacity a
+later, more valuable lot needed. The optimizer chooses factories for all lots of a buying window together.
+
+\subsection{Formulation}
+The optimizer inherits the planner's intake, eligibility, grouping, piggyback and priority admission, so only the
+factory choice is optimised. In simplified form, with $x_{\ell f}=1$ if lot $\ell$ is made at certified factory $f$:
+\[
+\min_x \; (1-w)\,\frac{\sum_{\ell,f} c_{\ell f}\, x_{\ell f}}{\bar c} \;+\; w\,\frac{\sum_{\ell,f} d_{\ell f}\, x_{\ell f}}{\bar d}
+\]
+subject to
+\[
+\sum_f x_{\ell f} \le 1 \;\;\forall \ell, \qquad
+U_{f,t} + \sum_\ell q_{\ell f t}\, x_{\ell f} \le C_f \;\;\forall f,t, \qquad
+x_{\ell f} = 0 \text{ if } f \text{ is not certified for } \ell,
+\]
+plus the MPQ requirement per article, factory, window and RDD band, where $c_{\ell f}$ is production cost, $d_{\ell f}$
+the units planned late, $\bar c$ and $\bar d$ normalising constants and $U_{f,t}$ the capacity already used by earlier
+purchases. The weight $w \in \{0, 0.25, 0.5, 0.75, 1\}$ runs from cost-focused to service-focused.
+
+Admission is decided first and fixed lexicographically (last chance, release date, RDD, sales value, order backing,
+then requisition ID), solved in small binary blocks, so a large ordinary order can never displace feasible
+last-chance demand. Each solve stops after 20 seconds or a 0.5\% gap; a solve that cannot prove its result falls back
+to the rule engine's routing, and that run is reported as not fully validated. Only requests received by a run can
+enter it, and the optimizer never solves all of history at once.
+
+\subsection{Benchmark protocol}
+For each weight, the earlier seasons (FW25, SS26) are replayed and their metrics captured \emph{before} any later
+request is processed. The weight is chosen from those metrics only, with a marginal-cost rule: increase service while
+each extra planned on-time unit costs no more than the previous cost per bought unit. FW26 and SS27 are then reported
+as unseen seasons. A regression test changes later demand drastically and checks that earlier purchases, tuning
+results and the selected weight stay unchanged. All approaches are scored on the same eligible population of 17,845
+requisitions and 12.56M units, split as
+\[
+\text{eligible units} = \text{planned on time} + \text{planned late} + \text{unbought},
+\]
+with the remaining 4.99M supplied units, which are ineligible under the confirmation rules, disclosed separately.
+
+\subsection{Results}
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\linewidth]{fig/optimizer_results.pdf}\\[4pt]
+\includegraphics[width=0.95\linewidth]{fig/optimizer_units.pdf}
+\caption{Rule engine versus the selected optimizer setting ($w=0.25$), measured November 5 on data v5.}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Measure} & \textbf{Rule engine} & \textbf{Optimizer} \\
+\midrule
+Eligible units planned on time & 38.76\% & 44.28\% \\
+Units bought & 6,481,756 & 7,267,986 \\
+Units planned late & 1,613,534 & 1,705,252 \\
+Units unbought or pending & 6,079,509 & 5,293,279 \\
+Cost per bought unit & \$89.55 & \$86.44 \\
+Total production cost & \$580.5M & \$628.2M \\
+Units at backup factories & 11.5\% & 59.0\% \\
+\bottomrule
+\end{tabular}
+\caption{All five settings passed accounting and rule checks, with no factory-week over 100\% and no solver
+fallbacks. On the later seasons the eligible on-time share rose from 33.57\% to 36.57\%.}
+\end{table}
+
+\noindent The optimizer buys 786k more units and costs \$3.11 less per bought unit because it can use any certified
+factory with room, including the cheaper Bangladesh (0.82) and India (0.88) factories, rather than only the next step
+in the chain. The price is \$47.8M more total spending, 92k more late units and five times as much backup production.
+We present it as an alternative recommendation for the client to weigh, not as a replacement for the agreed routing
+policy, and we do not claim it is globally optimal for the six-rule plan.
+
+% ================================================================ 10
+\section{Baseline and delivery impact}
+The client named the factory assignments recorded in the requisition table as the baseline. Our first evaluation
+(October 22, under the earlier monthly calendar, to be regenerated for the current calendar) compared both plans on
+the same 8,324 requisitions:
+
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Measure (same requisitions)} & \textbf{Baseline} & \textbf{Our plan} \\
+\midrule
+Backup-triggered assignments & 54.8\% & 10.8\% \\
+Load spread across factories (average weekly standard deviation) & 68.5 pts & 24.4 pts \\
+Busiest factory each week (average) & 190.2\% & 82.5\% \\
+Factory-weeks above 100\% & 67 & 0 \\
+Article--market lots below MOQ & 21.9\% & 11.2\% \\
+Production cost & \$610M & \$583M \\
+Units on time & 97.0\% & 75.0\% \\
+\bottomrule
+\end{tabular}
+\caption{Historical baseline evaluation (monthly calendar). Shown for the direction of the effects only.}
+\end{table}
+
+\noindent The baseline is punctual because it ignores capacity: its busiest factory averages 190\% of capacity each
+week. The delivery-impact page quantifies the other side: late and unbought firm demand by market, product line,
+article, factory and customer, valued at the client's illustrative \$21 per unit (sensitivity \$19--22). This is
+exposure, not a verified price, penalty or profit loss. Production cost is reported separately, and the production-cost
+saving is far smaller than the value not delivered on time, so we do not describe the plan as profit-neutral: the
+trade-off is capacity, not cost.
+
+% ================================================================ 11
+\section{Delay simulation and disruption drill}
+Both extensions are enabled in the release (\code{features.risk: true}, \code{features.drill: true}), as are the
+optimizer and benchmark (\code{features.optimizer: true}, \code{features.benchmark: true}). The assumptions behind the
+delay simulation and the drill remain to be confirmed with the client.
+
+\subsection{Delay simulation}
+Planned lead times are what the requisition, or the factory midpoint, quotes. The realised lead time adds a delay
+$\delta$ drawn from a triangular distribution sized by the factory's quoted range $R$, for manufacturing and for
+transit:
+\[
+\delta \sim \text{Triangular}(-0.25R,\; 0,\; 0.5R), \qquad
+P(\text{on time}) = P(\delta \le s) = F_\delta(s),
+\]
+where $s$ is the planned slack (RDD minus planned arrival). The distribution $F_\delta$ is estimated per factory from
+20,000 draws. Because most lots are planned to arrive on, or just before, their RDD, small delays matter. The shape of
+the distribution is an assumption to confirm, since the data has no delivery history.
+
+\subsection{Disruption drill}
+A planner closes a factory for a period known from the start of planning. The rule engine re-plans every window with
+that factory's capacity removed in those weeks, and the optimizer re-plans the same lots with those factory-weeks at
+zero, so the two responses can be compared.
+
+% ================================================================ 12
+\section{The web application}
+
+\subsection{Pages}
+The application is served by the API at \code{/ui}. It has 14 pages: 13 in the sidebar plus Ask in plain English
+(\code{/ask}). Every page works on the selected weekly run, and every number traces back to requisitions.
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Page} & \textbf{Purpose} \\
+\midrule
+Buy plan & Lots to buy with KPIs and their trend across windows, the demand-flow bar (bought, review, unresolved,
+  waiting, Future), filters, and a lot panel with the rule-by-rule reasons, load before and after the lot,
+  requisitions and the decision controls \\
+Test a change & Hold a customer, delay production, switch factories \\
+Pull-forward & Factory load by window (busiest week and average) and tested recommendations \\
+Capacity & Weekly load per factory from the ledger, with the 85\% and 100\% lines \\
+Forecast & 17-week intake and four-window load projection with ranges and a method selector \\
+Network & Factory-to-market routes on a globe, with backup and review volumes \\
+Plan coverage (\code{/impact}) & Late and unbought demand by market, product, factory and customer \\
+Cost vs service & Optimizer slider and its comparison with the rule engine \\
+Benchmark & Season-by-season comparison on the shared population \\
+Export & \code{fact\_buy\_plan\_suggestions} as CSV or Excel \\
+Data \& checks & Accounting checks, settings to confirm with the client, data findings \\
+Delay simulation (\code{/risk}) & On-time probability for each lot under adjustable lead-time variation \\
+Disruption drill (\code{/drill}) & Historical factory-closure replay, comparing the rule engine and the optimizer \\
+Ask in plain English & Describe a scenario or ask to open an analysis; the request is interpreted into an existing
+  tool and reviewed before it runs (\code{/ask}, \code{frontend/src/pages/Ask.tsx}) \\
+\bottomrule
+\end{tabularx}
+\caption{Application pages.}
+\end{table}
+
+\subsection{Interaction design}
+The interface is built around one week at a time. The header shows the selected run and whether it is a buying run
+or a draft; a sidebar card shows that run's timeline (freeze, Go/No-Go, PO execution, factory confirmation) and
+jumps to the next buying run. A command palette (Cmd+K) jumps to any page, week or lot. Manual changes are counted
+in the sidebar with a one-click revert, and KPI cards show the difference from the automatic plan. The application
+supports light and dark themes.
+
+\subsection{API}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Group} & \textbf{Routes} \\
+\midrule
+Reference & \code{/health}, \code{/runs}, \code{/factories}, \code{/settings}, \code{/features}, \code{/data-issues},
+  \code{/checks}, \code{/trend} \\
+Plan & \code{/plan/\{run\}}, \code{/runs/\{run\}/requisitions}, \code{/runs/\{run\}/customers},
+  \code{/lots/\{run\}/\{lot\}/requisitions} \\
+Decisions & \code{GET} and \code{DELETE /overrides/\{run\}}; \code{PUT} and \code{DELETE /overrides/\{run\}/lots/\{lot\}};
+  \code{POST /overrides/\{run\}/holds}; \code{DELETE /overrides/\{run\}/holds/\{customer\}} \\
+Analysis & \code{POST /scenario}, \code{/pull-forward/\{run\}} and its \code{/accept}, \code{/capacity/\{run\}},
+  \code{/network/\{run\}}, \code{/impact} \\
+Forecast & \code{/forecast/\{run\}}, \code{/forecast/\{run\}/lots/\{lot\}}, \code{/forecast-backtest},
+  \code{/forecast-seasonality} \\
+Optimizer, simulation and drill & \code{/network-plans}, \code{POST /drill}, \code{/risk} \\
+Assistant & \code{POST /ask/interpret} \\
+Export & \code{/export/\{run\}} (CSV or Excel), \code{/export-all} \\
+\bottomrule
+\end{tabularx}
+\caption{The 34 API routes, grouped. \code{GET /} redirects to the web application at \code{/ui}.}
+\end{table}
+
+% ================================================================ 13
+\section{Validation and quality}
+
+\subsection{Correctness checks}
+\begin{itemize}
+  \item \textbf{Complete accounting}: every requisition has one outcome, none sits in two lots, units add up across
+        outcomes, and bought and review requisitions match their lots.
+  \item \textbf{Rule compliance}: certified factory, single article and market per lot, MOQ met or warned, grouping
+        span respected; zero violations without a warning.
+  \item \textbf{Capacity}: no committed factory-week above 100\%.
+  \item \textbf{Calendar}: purchases committed only in buying runs.
+  \item \textbf{Validation report}: \code{docs/validation\_report.md} maps each group of checks to the tests that
+        cover it.
+\end{itemize}
+
+\subsection{Automated tests}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lrL@{}}
+\toprule
+\textbf{File} & \textbf{Tests} & \textbf{Focus} \\
+\midrule
+\code{test\_rules.py} & 25 & Each rule at its exact thresholds; capacity ledger; the 84\% + 500-unit case \\
+\code{test\_planner.py} & 19 & Full replay: buying runs only, no overload, review lots not exported \\
+\code{test\_api.py} & 19 & Endpoint contracts, decisions round trip, exports \\
+\code{test\_business\_rules.py} & 16 & Synthetic regression: calendar, capacity weighting, priority order, ceiling, override replay \\
+\code{test\_forecast\_workflow.py} & 14 & No look-ahead, conserved units, warning semantics \\
+\code{test\_optimizer\_release.py} & 12 & MOQ per market, priority admission, earlier-only selection \\
+\code{test\_scenarios.py} & 11 & Hand-calculated hold, delay and switch results \\
+\code{test\_plain\_english.py} & 12 & Assistant interpretation contract with mocked responses; validation errors \\
+\code{test\_overrides.py} & 9 & Saved decisions match scenarios; uncertified switches rejected \\
+\code{test\_review\_backlog.py} & 8 & Review backlog visibility, approvals, cancellation, exact revert \\
+\code{test\_forecast.py} & 7 & Models, backtests and ranges \\
+\code{test\_data\_loader.py} & 6 & Loading, normalisation, backup-loop detection \\
+\code{test\_risk\_release.py} & 6 & Adjustable delay distributions and on-time probability \\
+\code{test\_impact.py} & 4 & Plan-coverage reconciliation \\
+\code{test\_drill.py} & 2 & Partial and full factory closures \\
+\bottomrule
+\end{tabularx}
+\caption{Test suite by file: 170 test functions in 15 pytest modules, which \code{pytest} collects as 197 tests
+once parametrized cases are expanded; all run in the release suite. The release checks also include \code{frontend/tests/delayQuestion.test.mjs} and the production
+front-end build.}
+\end{table}
+
+\noindent Representative tests, by name, show what is guarded:
+\begin{itemize}
+  \item \code{last\_chance\_never\_waives\_hard\_ceiling}
+  \item \code{manual\_buy\_cannot\_override\_capacity}
+  \item \code{no\_go\_cancels\_and\_frees\_capacity}
+  \item \code{duplicate\_pull\_acceptance\_rejected}
+  \item \code{future\_demand\_cannot\_change\_earlier\_optimizer\_decisions}
+  \item \code{weight\_selection\_has\_no\_access\_to\_test\_metrics}
+  \item \code{model\_selection\_cannot\_use\_final\_period\_outcomes}
+\end{itemize}
+
+\subsection{Validation cases}
+Dilip Nallamasa prepared eight structured validation cases and an export validation checklist for saved planner
+decisions, each with setup, expected result and an evidence field:
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Case} & \textbf{Check} \\
+\midrule
+V01 & Wholesale demand without a sales order is not bought automatically, and its reason stays visible \\
+V02 & Required production start computed from RDD and lead times \\
+V03 & Grouping at the 15-day boundary \\
+V04 & Minimum order quantity after a customer hold \\
+V05 & Minimum production quantity \\
+V06 & Piggyback tolerance boundary \\
+V07 & Factory certification \\
+V08 & Capacity includes the proposed assignment \\
+\bottomrule
+\end{tabularx}
+\caption{Prepared validation cases. Their execution against the final configuration is listed as remaining work.}
+\end{table}
+
+\subsection{Internal review}
+On October 8 an internal review by Lusi Zhang found five issues in the first version. Each was reproduced on the
+data, fixed, and given a regression test:
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lLL@{}}
+\toprule
+& \textbf{Finding} & \textbf{Fix} \\
+\midrule
+A & Purchases were committed every week, not in the client's buying window & Weekly drafts; commits only in buying runs \\
+B & Capacity was checked before adding the lot (84\% + 500 units reached 134\%) & Load includes the lot; 100\%
+  ceiling; planner review when nothing fits \\
+C & A customer-hold fix could reuse the held customer's demand & Held customer excluded; each requisition reserved
+  once; minimums rechecked \\
+D & A factory switch reported load before the move & Lot removed and re-added on a ledger copy \\
+E & Pull-forward moves were not tested together; averages hid busy weeks & Moves tested on one ledger; busiest
+  week reported \\
+\bottomrule
+\end{tabularx}
+\caption{Internal review findings and fixes.}
+\end{table}
+
+% ================================================================ 14
+\section{Design decisions and alternatives}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lLL@{}}
+\toprule
+\textbf{Decision} & \textbf{Chosen} & \textbf{Why, and the alternative} \\
+\midrule
+Core planner & Deterministic rule engine & The client's rules are explicit and must be auditable; a learned policy
+  could not explain decisions rule by rule. Optimisation is layered on top, not in place of it \\
+Capacity source & Own rolling ledger & The static table exceeds 100\% in 317 weeks and describes the generator's
+  pressure, not committed production \\
+Infeasible demand & Planner review & A warning does not create capacity; buying anyway would hide overload \\
+Backup routing & Factory chain & Every supplied v5 assignment follows it; article-level backups buy about 0.5M more
+  units and remain one setting away \\
+Optimizer & Rolling MILP per window & Exact within a window and respects prior commitments; a single all-history
+  solve would use future information \\
+Forecast default & Stage average & Best on the held-out period; learned models stay as challengers until more
+  seasons exist \\
+Reinforcement learning & Not used for decisions & With two years of data and hard business rules, a learned
+  threshold policy had too little signal to validate; it remains a stretch goal \\
+Interface & Web application & Planners work in a browser; the earlier Streamlit prototype was retired \\
+\bottomrule
+\end{tabularx}
+\caption{Key design decisions.}
+\end{table}
+
+% ================================================================ 15
+\section{Project management}
+
+\subsection{Timeline}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[x=0.2cm,y=0.42cm,font=\scriptsize]
+\draw[quiet] (0,0) -- (62,0);
+\foreach \d/\l in {0/Sep 25,13/Oct 8,24/Oct 19,35/Oct 30,46/Nov 10,59/Nov 23}{
+  \draw[quiet] (\d,0.15) -- (\d,-0.15); \node[below,text=quiet] at (\d,-0.15) {\l};}
+\foreach \d/\y/\t in {0/8/Kickoff,10/7/Scoping and first client decisions (Oct 5),13/6/Technical review and internal review (Oct 8),24/5/Midpoint (Oct 19),35/4/Core planning and forecast release (Oct 30),41/3/Optimizer and benchmark release (Nov 5),46/2/Final code updates (Nov 10),59/1/Final presentation week}{
+  \draw[navy!60] (\d,0) -- (\d,\y); \fill[accent] (\d,0) circle (2.2pt); \fill[navy] (\d,\y) circle (1.4pt);
+  \node[anchor=west,text=navy] at (\d+0.3,\y) {\t};}
+\end{tikzpicture}
+\caption{Project milestones, 2026.}
+\end{figure}
+
+\subsection{Process}
+We worked in one-week sprints with a 30-minute check-in with the client each week. Sprints followed the scope:
+scoping and client decisions; the rule engine and first application; data v5 and the review fixes; alignment with the
+client's clarified rules and the forecast; the optimizer and benchmark; and final delivery. Work was tracked on a
+Trello board with a separate list for blockers and client questions. Every change went through a branch and was
+merged to the main branch with tests passing; the README documents setup, updating and troubleshooting so every
+member ran the same version on the same data.
+
+\subsection{Roles}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Member} & \textbf{Main contributions} \\
+\midrule
+Akshay Mohan Revankar & Architecture; rule engine, capacity ledger, what-if and pull-forward; API and web application;
+  demand and load forecast integration; network optimizer, benchmark, delay simulation and disruption drill;
+  delivery-impact analysis; client communication \\
+Lusi Zhang & Trend analysis notebook; internal review of the engine; alignment with the client's clarified rules;
+  forecasting back end and reliability fixes; optimizer and benchmark release fixes \\
+Dilip Nallamasa & Planning glossary; capacity validation checklist; validation cases; export validation
+  checklist; bug-report template \\
+\bottomrule
+\end{tabularx}
+\caption{Team roles, from the commit history.}
+\end{table}
+
+\subsection{Client decisions log}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Topic} & \textbf{Decision} \\
+\midrule
+Planning horizon & Use all 100 weeks \\
+Capacity source & Rolling ledger from our own assignments; production spread over business days \\
+Capacity ceiling & 100\% is a hard limit; no automatic or manual purchase may assume overtime \\
+No room anywhere & Keep demand visible for the planner with the failed checks shown \\
+Duplicate demand & The same requisition ID is the same demand and is never bought twice \\
+Buying calendar & Mid-month and end-of-month purchase dates; four dates confirmed by example \\
+Tie-break (Oct 29) & Earliest RDD, then highest net sales value, then order-backed first \\
+Lead time elsewhere & Midpoint of the factory's range, shown as an estimate \\
+Backups & Factory chain, gated by certification at each step \\
+Last chance & Warn on quantity shortfalls; never waive capacity \\
+Retried late demand & Surface for the planner instead of buying late automatically \\
+Baseline & The factory assignments recorded in the requisition table \\
+Valuation & \$21 per unit for late or undelivered units (\$19--22 acceptable) \\
+\bottomrule
+\end{tabularx}
+\caption{Decisions confirmed by the client during the project.}
+\end{table}
+
+% ================================================================ 16
+\section{Data handling and responsible use}
+\begin{itemize}
+  \item Client data stays in the team's private repository: the nine data-v5 CSVs are committed there for the course
+        submission, outputs and saved decisions stay local, and no client data was uploaded to any other service.
+  \item Charts in this handbook show aggregates only.
+  \item The tool supports human decisions rather than replacing them: infeasible demand goes to a planner, every
+        automatic decision is explained, and every manual change is labelled and reversible.
+  \item Uncertain outputs are labelled as such: forecasts carry ranges and fallback status, valuation figures are
+        described as exposure, and the delay simulation and drill state the assumptions they rest on.
+\end{itemize}
+
+% ================================================================ 17
+\section{Lessons learned}
+\begin{itemize}
+  \item \textbf{Check the constraint before optimising the objective.} The decisive fact, that demand exceeds capacity,
+        came from the data, not the specification. Measuring it early would have reframed the work sooner.
+  \item \textbf{Reviews find what tests miss.} The internal review found five real defects in code that passed its
+        tests; each is now a regression test.
+  \item \textbf{Ask about the calendar early.} The buying calendar changed after the midpoint and touched almost every
+        result; dates and units deserve explicit confirmation at the start.
+  \item \textbf{A held-out period keeps forecasts honest.} The selection winner lost on the final period; without
+        the hold-out we would have shipped the wrong default.
+  \item \textbf{Shared setup matters.} Several apparent bugs were teammates on different data versions or stale
+        front-end builds; a documented update procedure solved them.
+\end{itemize}
+
+% ================================================================ 18
+\section{Limitations and future work}
+\begin{itemize}
+  \item \textbf{Capacity is the binding constraint.} Firm demand exceeds network capacity in 59 of 131 delivery weeks,
+        so a large share of demand needs a planner decision. Extra capacity, more certifications or later dates are
+        business choices the tool can evaluate but not make.
+  \item \textbf{Calendar.} Only four purchase dates were confirmed by example; the rest follow a team default.
+  \item \textbf{Forecast.} Two years of data hold at most two occurrences of each buying stage, so learned models
+        cannot yet beat the stage baseline, and range coverage is below nominal.
+  \item \textbf{Optimizer.} It optimises factory choice within each window, not the whole history, and is not
+        claimed to be globally optimal for the six-rule plan.
+  \item \textbf{No delivery history.} On-time risk can only be simulated from quoted ranges.
+  \item \textbf{Open questions}: article-level versus factory-chain backups; MPQ pooling per production order instead
+        of per RDD band; purchasing urgent demand between windows.
+  \item \textbf{Next steps}: run the validation cases against the final configuration, regenerate the historical
+        baseline tables for the current calendar, confirm the delay-simulation and drill assumptions with the client, and
+        re-test the learned forecasters as more seasons arrive.
+\end{itemize}
+
+% ================================================================ 19
+\section{Running the project}
+Validated with Python 3.12 and Node.js 18. The nine data-v5 CSVs are included in \code{data/raw/}; \code{python scripts/verify\_inputs.py} checks them.
+\begin{verbatim}
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt   # macOS: brew install libomp
+(cd frontend && npm install && npm run build)
+uvicorn api.main:app --port 8000  # open http://localhost:8000/ui
+pytest                            # all 197 tests
+\end{verbatim}
+The first load replays all 100 runs and is cached in \code{outputs/}; the first optimizer and benchmark run replays
+five slider settings and can take 15--25 minutes on a laptop. After pulling a new version, reinstall the
+requirements, rebuild the front end, restart the server and hard-refresh the browser.
+
+% ================================================================ appendices
+\appendix
+\section{Glossary}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+PR (requisition) & A request for an article, quantity, market and delivery date \\
+PO & Purchase order issued to a factory \\
+RDD & Requested delivery date \\
+Release date & RDD minus manufacturing and transport lead times \\
+Lot & Requisitions planned and bought together \\
+MOQ / MPQ & Minimum order quantity per article and market / minimum production quantity per article and factory \\
+Piggyback & Bringing whole future requisitions forward to meet a minimum \\
+Capacity ledger & Committed units by factory and production week \\
+Buying run / draft & The run that commits purchases / a weekly preview that commits nothing \\
+Planner review & A lot no certified factory can take within 100\%, left for a planner decision \\
+Early Buy / Last chance & Article flags: buy before confirmation / final production window \\
+NSV & Net sales value of the linked sales orders \\
+WAPE & Weighted absolute percentage error \\
+MILP & Mixed-integer linear programme \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Configuration reference}\label{app:config}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}llL@{}}
+\toprule
+\textbf{Setting} & \textbf{Value} & \textbf{Status} \\
+\midrule
+\code{capacity.backup\_threshold\_pct} & 85 & Specification 3.2 \\
+\code{capacity.hard\_limit\_pct} & 100 & Client \\
+\code{capacity.when\_no\_capacity} & \code{planner\_review} & Client \\
+\code{capacity.retried\_late\_demand} & \code{planner\_review} & Client \\
+\code{quantities.moq\_per\_market} & 300 & Specification \\
+\code{quantities.mpq} & 1,200 / 2,400 & Specification \\
+\code{quantities.mpq\_scope} & \code{rdd\_band} & Current; pooling per order proposed \\
+\code{grouping.window\_days}, \code{mode} & 15, \code{anchor} & Specification / assumption \\
+\code{piggyback.tolerance\_pct} & 5 & Specification \\
+\code{buying\_window.frequency} & \code{semi\_monthly} & Latest client interpretation \\
+\code{priority.tie\_break} & \code{rdd\_then\_revenue} & Client, Oct 29 \\
+\code{backup\_source} & \code{factory\_chain} & Client \\
+\code{lead\_times.other\_factory} & \code{midpoint} & Client \\
+\code{last\_chance.on\_capacity\_conflict} & \code{planner\_review} & Client \\
+\code{forecast.model}, \code{horizon\_weeks} & \code{stage\_seasonal}, 17 & Team \\
+\code{optimizer.time\_limit\_s}, \code{mip\_gap} & 20, 0.005 & Team \\
+\code{benchmark.tuning\_seasons} & FW25, SS26 & Team \\
+\code{impact.price\_per\_unit\_usd} & 21 & Client \\
+\code{risk.simulations} & 20,000 & Assumption \\
+\code{features.risk}, \code{drill} & \code{true}, \code{true} & Release \\
+\code{features.optimizer}, \code{benchmark} & \code{true}, \code{true} & Release \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Repository layout}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\code{config/} & \code{thresholds.yaml}: every threshold and client decision \\
+\code{engine/} & Data loader, rules, capacity ledger, planner, accounting, metrics, pull-forward, forecast,
+  optimizer, benchmark, impact, delay simulation, drill, outputs, settings \\
+\code{sim/} & What-if scenarios \\
+\code{api/} & FastAPI service and the plain-English interpreter \\
+\code{frontend/} & React web application \\
+\code{notebooks/} & Trend analysis notebook (five analyses) \\
+\code{scripts/} & \code{verify\_inputs.py}, \code{run\_plan.py}, \code{reproduce\_plan.py} \\
+\code{tests/} & pytest suite \\
+\code{docs/} & \code{README.md}, \code{technical\_documentation.md}, \code{planner\_user\_guide.md},
+  \code{rules\_and\_decisions.md}, \code{validation\_report.md} \\
+\code{data/raw/} & The nine data-v5 input CSVs \\
+\code{outputs/} & Generated locally, never committed \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}
