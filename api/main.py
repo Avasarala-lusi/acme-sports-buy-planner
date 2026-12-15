@@ -28,6 +28,7 @@ from engine.output import fact_buy_plan_suggestions, get_planner
 from engine.overrides import OverrideStore, effective_fact_table, effective_lots, ensure_decidable
 from engine.planner import FUTURE_FORECAST, OPEN, PLANNER_REVIEW, UNRESOLVED_MOQ, UNRESOLVED_MPQ
 from engine.settings_info import settings_items, thresholds
+from api import demo
 from sim import scenarios
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -35,6 +36,7 @@ load_dotenv(ROOT / ".env", override=False)
 app = FastAPI(title="Acme Sports Buy Planner API", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(demo.VisitorMiddleware)
 
 
 _planner_lock = threading.Lock()
@@ -52,11 +54,19 @@ def automatic_planner():
 
 
 def planner():
+    if demo.enabled():
+        return demo.visitor_plan(automatic_planner())
     return store().replay(automatic_planner())
 
 
 def store() -> OverrideStore:
-    return OverrideStore()
+    return demo.visitor_store() if demo.enabled() else OverrideStore()
+
+
+def _skip_full_replay():
+    """Replaying all 100 weeks for one visitor takes minutes, so the shared demo does not offer it."""
+    if demo.enabled() and demo.has_changes():
+        raise HTTPException(409, "In the demo, this page only covers the automatic plan. Revert your changes to open it.")
 
 
 def _records(df: pd.DataFrame) -> list[dict]:
@@ -174,7 +184,8 @@ def data_issues():
 def features():
     cfg = automatic_planner().cfg.get("features", {})
     return {"forecast": True, "risk": cfg.get("risk", False), "optimizer": cfg.get("optimizer", False),
-            "drill": cfg.get("drill", False), "benchmark": cfg.get("benchmark", False), "ask": True}
+            "drill": cfg.get("drill", False) and not demo.enabled(),  # a drill solves for many minutes
+            "benchmark": cfg.get("benchmark", False), "ask": True, "demo": demo.enabled()}
 
 
 def _checks():
@@ -187,9 +198,15 @@ def _checks():
     return _json(rep)
 
 
+@lru_cache
+def _demo_checks():
+    return _checks()  # the demo only checks the automatic plan, which never changes
+
+
 @app.get("/checks")
 def checks():
-    return _checks()
+    _skip_full_replay()
+    return _demo_checks() if demo.enabled() else _checks()
 
 
 # ------------------------------------------------------------------ weekly plan
@@ -223,11 +240,13 @@ def plan(run_id: str):
             "lots": _records(eff)}
 
 
-def _trend():
-    """Automatic-plan KPIs for every buying window, for the trend lines on the buy plan."""
+def _trend(until: str | None = None):
+    """KPIs for each buying window, for the trend lines on the buy plan."""
     p = planner()
     rows = []
     for run_id in p.buying_runs():
+        if until and p.run_index[run_id] > p.run_index[until]:
+            break  # later weeks are not shown, and replaying them after a change is slow
         r = p.run_result(run_id)
         k = _kpis(r.lots, r.outcomes)
         rows.append({"run_id": run_id, "buying_window": window_label(r.buy_date), **k})
@@ -235,8 +254,10 @@ def _trend():
 
 
 @app.get("/trend")
-def trend():
-    return _trend()
+def trend(until: str | None = None):
+    if until:
+        _check_run(until)
+    return _trend(until)
 
 
 @app.get("/runs/{run_id}/requisitions")
@@ -310,6 +331,8 @@ def ask_agent(body: AgentQuestion):
     _check_run(body.run_id)
     if not body.question.strip():
         raise HTTPException(422, "Enter a question.")
+    if demo.enabled() and (limit := demo.question_limit_message()):
+        raise HTTPException(429, limit)
     try:
         return run_agent(body.question.strip(), body.run_id, Toolbox(planner(), automatic_planner()),
                          [m.model_dump() for m in body.history])
@@ -365,6 +388,8 @@ def set_lot_decision(run_id: str, lot_id: str, body: LotDecision):
     _check_run(run_id)
     try:
         store().set_lot(planner(), run_id, lot_id, body.decision, body.factory, body.note)
+        if demo.enabled():
+            demo.tidy_files()
     except (ValueError, KeyError) as e:
         raise HTTPException(400, str(e))
     return get_overrides(run_id)
@@ -633,6 +658,7 @@ def export(run_id: str, format: str = Query("csv", pattern="^(csv|xlsx)$")):
 
 @app.get("/export-all")
 def export_all():
+    _skip_full_replay()
     csv = fact_buy_plan_suggestions(planner()).to_csv(index=False)
     return StreamingResponse(io.StringIO(csv), media_type="text/csv",
                              headers={"Content-Disposition": "attachment; filename=buy_plan_all_weeks.csv"})

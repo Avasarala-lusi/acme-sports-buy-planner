@@ -293,7 +293,7 @@ export interface Settings {
   items: { topic: string; setting: string; status: string }[];
 }
 
-export type Features = Record<"forecast" | "risk" | "optimizer" | "drill" | "benchmark" | "ask", boolean>;
+export type Features = Record<"forecast" | "risk" | "optimizer" | "drill" | "benchmark" | "ask" | "demo", boolean>;
 
 export type TrendPoint = Kpis & { run_id: string; buying_window: string };
 

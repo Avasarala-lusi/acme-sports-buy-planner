@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   AlertOctagon, ArrowRight, CalendarCheck2, CalendarClock, Clock, DollarSign, Factory, Hourglass, Package, Search, ShieldAlert,
 } from "lucide-react";
@@ -149,7 +149,7 @@ export function BuyPlan() {
   const [onlyManual, setOnlyManual] = useState(false);
 
   const plan = useQuery({ queryKey: ["plan", runId], queryFn: () => api.plan(runId) });
-  const trend = useQuery({ queryKey: ["trend"], queryFn: api.trend, staleTime: Infinity });
+  const trend = useQuery({ queryKey: ["trend", runId], queryFn: () => api.trend(runId), staleTime: Infinity, placeholderData: keepPreviousData });
   const knownRuns = new Set(runs.slice(0, runs.findIndex(r => r.run_id === runId) + 1).map(r => r.run_id));
   const reqs = useQuery({
     queryKey: ["reqs", runId, view],

@@ -190,6 +190,22 @@ export function Layout() {
           </div>
         </header>
 
+        {featureFlags?.demo && (
+          <p className="shrink-0 border-b border-line bg-info-soft px-6 py-2 text-xs text-info md:px-8">
+            Live demo with synthetic data. Your changes are private to this browser and are cleared regularly.{" "}
+            <a className="underline" href="https://github.com/Avasarala-lusi/acme-sports-buy-planner" target="_blank" rel="noreferrer">View the code</a>
+          </p>
+        )}
+        <nav aria-label="Sections" className="scroll-thin flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line px-4 py-1.5 md:hidden">
+          {visible.map((x) => (
+            <Link key={x.label} to={x.tabs[0].to} aria-current={x === section ? "page" : undefined}
+              className={cx("shrink-0 rounded-lg px-2.5 py-1.5 text-[13px]", x === section ? "bg-sidebar font-medium text-ink" : "text-muted")}>{x.label}</Link>
+          ))}
+          {plan && plan.manual_changes > 0 && (
+            <button onClick={() => revert.mutate()} disabled={revert.isPending}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] text-manual"><RotateCcw size={12} /> Revert changes</button>
+          )}
+        </nav>
         {section && <SectionTabs section={section} />}
         <main className="scroll-thin relative flex-1 overflow-y-auto">
           <div className="page-glow pointer-events-none absolute inset-x-0 top-0 h-72" />

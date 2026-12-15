@@ -14,7 +14,7 @@ The test suite verifies both synthetic edge cases (independent of local CSVs) an
 | Overrides & scenarios | `tests/test_overrides.py`, `tests/test_scenarios.py` | Reversible Go/No-Go/Delay decisions, customer holds with MOQ/MPQ checks, delays, and certified factory swaps |
 | Forecasting | `tests/test_forecast.py`, `tests/test_forecast_workflow.py` | Zero look-ahead leakage, 8-method backtesting, seasonality checks, and advisory load warnings |
 | Optimizer, coverage, risk & drills | `tests/test_optimizer_release.py`, `tests/test_impact.py`, `tests/test_risk_release.py`, `tests/test_drill.py` | Lexicographic priority admission, tuning/test split, firm-demand coverage, adjustable delay distributions, and partial/full factory closures |
-| API & assistant | `tests/test_api.py`, `tests/test_agent.py` | HTTP contract, CSV/XLSX exports, agent tools, answer checks and approval rules with a mocked model, and validation errors |
+| API & assistant | `tests/test_api.py`, `tests/test_agent.py`, `tests/test_demo.py` | HTTP contract, CSV/XLSX exports, agent tools, answer checks and approval rules with a mocked model, demo visitor separation and question limits, and validation errors |
 
 ## 2. Full-Plan Accounting Invariants
 

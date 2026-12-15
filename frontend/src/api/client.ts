@@ -37,7 +37,7 @@ export const api = {
   settings: () => request<Settings>("/settings"),
   dataIssues: () => request<string[]>("/data-issues"),
   checks: () => request<Checks>("/checks"),
-  trend: () => request<TrendPoint[]>("/trend"),
+  trend: (until: string) => request<TrendPoint[]>(`/trend?until=${until}`),
   network: (run: string) => request<Network>(`/network/${run}`),
   forecast: (run: string, model?: string) => request<ForecastView>(`/forecast/${run}${model ? `?model=${model}` : ""}`),
   forecastDecision: (run: string, lot: string, factory: string) =>

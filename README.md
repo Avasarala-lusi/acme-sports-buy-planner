@@ -17,7 +17,7 @@ This project is a planning engine, web app and AI agent that makes those decisio
 | Eligible units planned on time | 38.8% with the rule engine, 44.3% with the optimizer |
 | Production cost per unit bought | $89.55 with the rule engine, $86.44 with the optimizer |
 | AI agent answers correct, on weeks not used for tuning | 152 of 153, at 1.8 s and about $0.0001 each ([how it was tested](evals/README.md)) |
-| Automated tests | 197 |
+| Automated tests | 203, run on every push |
 
 The optimizer's gain has a price: it buys 12% more units, raises total production spending from $580.5M to $628.2M, and places 59% of units at backup factories, up from 11.5%. On the two later seasons that were not used to tune it, on-time units rose from 33.6% to 36.6%. It is a read-only comparison and does not change the plan. The [project handbook](docs/handbook/Acme_Sports_Buy_Planner_Handbook.pdf) covers the method and limitations.
 
@@ -175,6 +175,19 @@ The planning engine, forecasts and simulations work without an API key. The agen
 
 The question, recent messages and the plan results needed to answer it (such as lots, customers and costs) are sent to OpenAI, with response storage turned off. The data in this repository is synthetic; review this before using real data. Run the mocked tests with `pytest -q tests/test_agent.py`, and see [evals/README.md](evals/README.md) for the paid accuracy test.
 
+## Running it in a container
+
+The container has the plan already calculated, so it starts in seconds. It runs in demo mode: each visitor's changes are private and temporary, AI questions are limited per visitor and per day, and the slow disruption drill is turned off.
+
+```bash
+docker build -t buy-planner .
+docker run --rm --memory 2g -p 8080:8080 buy-planner
+```
+
+Open **http://localhost:8080**. To turn on the agent, pass `OPENAI_API_KEY` and `OPENAI_MODEL` as environment variables. `DEMO_DAILY_QUESTIONS` (200) and `DEMO_VISITOR_QUESTIONS` (20) set the limits. The counts reset when the server restarts, so also set a spending limit on the OpenAI project.
+
+After changing the engine, settings or input data, run `python scripts/prepare_demo.py --save` to refresh the stored optimizer result; the build stops if it is out of date.
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -198,6 +211,7 @@ The question, recent messages and the plan results needed to answer it (such as 
 | `api/` | FastAPI service |
 | `frontend/` | React + TypeScript web application (see [frontend/README.md](frontend/README.md)) |
 | `notebooks/` | Five-part 100-week trend analysis notebook |
+| `Dockerfile`, `.github/` | Container for the live demo, and the checks that run on every push |
 | `scripts/` | CLI scripts for input verification, plan execution, and clean reproduction |
 | `tests/` | Automated unit, integration, and API test suite |
 | `docs/` | System, planner, policy, and validation documentation |

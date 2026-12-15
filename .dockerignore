@@ -1,0 +1,18 @@
+# Only list what the image needs; everything else, including .env, stays out
+*
+!config
+!data/raw
+!data/demo
+!engine
+!sim
+!agent
+!api
+!scripts
+!frontend
+!requirements-serve.txt
+!requirements-lock.txt
+frontend/node_modules
+frontend/dist
+**/.env*
+**/__pycache__
+**/.DS_Store

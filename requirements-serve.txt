@@ -1,0 +1,11 @@
+# What the running app needs. Exact versions come from requirements-lock.txt; the Dockerfile adds xgboost.
+pandas
+pyyaml
+openpyxl
+fastapi
+uvicorn
+httpx
+scikit-learn
+scipy
+statsmodels
+python-dotenv

@@ -44,7 +44,7 @@ async function save(p: AgentProposal): Promise<string> {
   const lot = (await api.plan(p.run_id)).lots.find((l) => l.lot_id === p.lot_id);
   return decision === "Buy" && lot?.decision === "Review"
     ? `Saved, but the lot failed a planning check and now needs review: ${lot.warnings?.split(" | ").pop()}`
-    : "Saved to the plan. You can undo it with Revert to automatic plan in the sidebar.";
+    : "Saved to the plan. You can undo it with the Revert button in the menu.";
 }
 
 /** Plain text with evidence markers like [E1] turned into buttons that open that evidence. */
