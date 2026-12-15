@@ -85,19 +85,20 @@ Select **Run simulation** or pick a preset to inspect estimated on-time share, l
 
 Choose a factory, inclusive start and end dates, and an optimizer weight, then click **Run drill**. You may navigate to other pages while the replay runs; results remain in session state until cleared or replaced.
 
-## 8. Using the Plain-English Assistant
+## 8. Using the Planning Assistant
 
-Click the assistant button in the bottom-right corner and ask one action at a time:
+Click the assistant button in the bottom-right corner and ask about the selected run, for example:
 
-| Example | Behavior |
-|---|---|
-| *"What if Vietnam is four days late?"* | Prepares a production-delay preview for the selected run |
-| *"What if we hold KEY-AMAZON?"* | Resolves the account and opens a hold preview |
-| *"Move lot FULL-LOT-ID to China"* | Checks lot membership and certification, then opens a switch preview |
-| *"Close Vietnam from 2026-09-01 to 2026-10-31"* | Populates the Disruption drill form (start the drill manually) |
-| *"Show the forecast"* or *"Compare planners"* | Navigates to the corresponding analysis page |
+- *"Why did this lot move to a backup factory?"* (include the lot ID)
+- *"Which late lot costs the most?"*
+- *"What if Vietnam is two weeks late?"*
+- *"Of the lots we are buying for Mexico, cancel the one that is most days late."*
 
-Review the interpretation summary and click confirm. Familiar delay phrases work locally; other requests use OpenAI when configured in `.env`. Changing the selected run clears pending proposals.
+Labels such as E1 open the planning result behind a statement. A warning appears if a number in the answer was not found in those results.
+
+When you ask for a change, the assistant prepares it and shows **Approve and save**. Nothing is saved until you click it. It prepares one change at a time, and only in buying runs. To undo saved changes, use **Revert to automatic plan** in the sidebar.
+
+The assistant needs an OpenAI key in `.env`.
 
 ## 9. Exporting and Data Checks
 

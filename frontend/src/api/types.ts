@@ -472,3 +472,17 @@ export interface DrillResult {
   by_factory: Record<DrillKey, FactoryMix[]>;
   validation: Record<DrillKey, { passed: boolean; rule_violations: number; solver_fallbacks: number }>;
 }
+
+export interface AgentMessage { role: "user" | "assistant"; content: string }
+export interface AgentProposal {
+  action: "approve_lot" | "cancel_lot" | "delay_lot" | "switch_factory" | "hold_customer";
+  run_id: string; lot_id: string | null; factory: string | null; customer_id: string | null; summary: string; warnings: string[];
+}
+export interface AgentReply {
+  answer: string;
+  evidence: { id: string; tool: string; arguments: Record<string, unknown>; result: Record<string, unknown> }[];
+  proposal: AgentProposal | null;
+  unverified_numbers: string[]; unknown_citations: string[];
+  usage: { input_tokens: number; output_tokens: number; model_calls: number; cost_usd: number | null };
+  seconds: number; model: string;
+}

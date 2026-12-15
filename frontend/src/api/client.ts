@@ -1,6 +1,5 @@
-import type { AssistantProposal } from "../lib/assistant";
 import type {
-  Checks, Customer, DelayResult, LotDecision, Factory, Features, HoldResult, LotRequisition, Overrides, Plan,
+  AgentMessage, AgentReply, Checks, Customer, DelayResult, LotDecision, Factory, Features, HoldResult, LotRequisition, Overrides, Plan,
   PullForward, CapacityRow, Requisition, Run, Settings, SwapResult, TrendPoint, Network,
   ForecastView, ForecastDecision, Backtest, Impact, Seasonality, Risk, NetworkPlans, DrillResult,
 } from "./types";
@@ -64,10 +63,8 @@ export const api = {
     request<{scheduled_for: string}>(`/pull-forward/${run}/accept`, {method: "POST", ...body({pr_ids, target_run_id})}),
   capacity: (run: string) => request<CapacityRow[]>(`/capacity/${run}`),
 
-  interpretQuestion: (run_id: string, question: string) =>
-    request<{ proposal?: AssistantProposal; message?: string }>("/ask/interpret", {
-      method: "POST", ...body({ run_id, question }),
-    }),
+  askAgent: (run_id: string, question: string, history: AgentMessage[]) =>
+    request<AgentReply>("/agent/ask", { method: "POST", ...body({ run_id, question, history }) }),
 
   holdScenario: (run: string, customer_id: string) =>
     request<HoldResult>("/scenario", { method: "POST", ...body({ run_id: run, type: "hold_customer", customer_id }) }),

@@ -34,4 +34,4 @@ When `frontend/dist/` is present, the FastAPI service serves the built app direc
 | `src/api/client.ts` | Typed HTTP client helpers |
 | `src/components/` | Navigation layout, data table, drawer, assistant, and shared UI primitives |
 | `src/pages/` | Buy plan, scenarios, pull-forward, capacity, forecast, network, coverage, optimizer, delay simulation, disruption drill, benchmark, export, and validation checks |
-| `src/lib/` | Formatting, run selection, theme, and local delay-phrase parser |
+| `src/lib/` | Formatting, run selection, page list, and theme |

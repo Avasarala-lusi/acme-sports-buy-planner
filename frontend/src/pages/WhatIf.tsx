@@ -51,11 +51,11 @@ function Layout2({ controls, children }: { controls: React.ReactNode; children: 
   );
 }
 
-export function HoldScenario({ runId, draft, initialCustomer }: { runId: string; draft: boolean; initialCustomer?: string }) {
+export function HoldScenario({ runId, draft }: { runId: string; draft: boolean }) {
   const qc = useQueryClient();
   const customers = useQuery({ queryKey: ["customers", runId], queryFn: () => api.customers(runId) });
   const overrides = useQuery({ queryKey: ["overrides", runId], queryFn: () => api.overrides(runId) });
-  const [customer, setCustomer] = useState(initialCustomer ?? "");
+  const [customer, setCustomer] = useState("");
   useEffect(() => {
     if (customers.data?.length && !customer) setCustomer(customers.data[0].customer_id);
   }, [customers.data, customer]);
@@ -139,10 +139,10 @@ export function HoldScenario({ runId, draft, initialCustomer }: { runId: string;
   );
 }
 
-export function DelayScenario({ runId, lots, initial }: { runId: string; lots: Lot[]; initial?: { factory: string; days: number } }) {
+export function DelayScenario({ runId, lots }: { runId: string; lots: Lot[] }) {
   const factories = useMemo(() => [...new Set(lots.map((l) => l.assigned_factory))].sort(), [lots]);
-  const [factory, setFactory] = useState(initial?.factory ?? factories[0] ?? "");
-  const [days, setDays] = useState(initial?.days ?? 14);
+  const [factory, setFactory] = useState(factories[0] ?? "");
+  const [days, setDays] = useState(14);
   useEffect(() => {
     if (!factories.includes(factory)) setFactory(factories[0] ?? "");
   }, [factories, factory]);
@@ -197,14 +197,14 @@ export function DelayScenario({ runId, lots, initial }: { runId: string; lots: L
   );
 }
 
-export function SwapScenario({ runId, lots, draft, initial }: { runId: string; lots: Lot[]; draft: boolean; initial?: { lot_id: string; factory: string } }) {
+export function SwapScenario({ runId, lots, draft }: { runId: string; lots: Lot[]; draft: boolean }) {
   const qc = useQueryClient();
   const factoriesQ = useQuery({ queryKey: ["factories"], queryFn: api.factories, staleTime: Infinity });
-  const [lotId, setLotId] = useState(initial?.lot_id ?? lots[0]?.lot_id ?? "");
+  const [lotId, setLotId] = useState(lots[0]?.lot_id ?? "");
   const lot = lots.find((l) => l.lot_id === lotId);
   const options = (factoriesQ.data ?? []).map((f) => f.factory_id).filter((f) => f !== lot?.assigned_factory);
   const certified = lot?.certified_factories ?? [];
-  const [target, setTarget] = useState(initial?.factory ?? "");
+  const [target, setTarget] = useState("");
   useEffect(() => {
     const firstCertified = options.find((f) => certified.includes(f)) ?? options[0] ?? "";
     if (!options.includes(target)) setTarget(firstCertified);

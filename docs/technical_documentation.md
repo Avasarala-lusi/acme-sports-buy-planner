@@ -6,7 +6,7 @@ See [rules and decisions](rules_and_decisions.md) for planning policies, [valida
 
 The Acme Sports Buy Planner converts incoming weekly MRP purchase requisitions into feasible buying recommendations: what to buy, when to buy it, and which certified factory should produce it. It provides decision support for planners; it does not transmit live purchase orders to ERP systems.
 
-The application comprises a chronological rule engine, a FastAPI service, a React web interface, a five-analysis historical notebook, demand and load forecasting, read-only optimization and benchmark comparisons, scenario tools, and an optional plain-English assistant across all 100 MRP runs and six factories.
+The application comprises a chronological rule engine, a FastAPI service, a React web interface, a five-analysis historical notebook, demand and load forecasting, read-only optimization and benchmark comparisons, scenario tools, and an optional AI planning agent across all 100 MRP runs and six factories.
 
 ## 2. Architecture and Data Flow
 
@@ -36,7 +36,9 @@ The automatic reference plan is cached in `outputs/`. Saved planner overrides li
 | `engine/forecast.py` | Past-only intake forecasts, four-window load projections, seasonality tests, and backtesting |
 | `engine/optimizer.py`, `engine/benchmark.py` | Per-window rolling MILP factory assignment and matched-population benchmark |
 | `engine/impact.py`, `engine/risk.py`, `engine/drill.py` | Plan coverage, Monte Carlo delay simulation, and factory-closure drills |
-| `api/main.py`, `api/plain_english.py` | HTTP endpoints and structured plain-English request interpretation |
+| `api/main.py` | HTTP endpoints |
+| `agent/tools.py`, `agent/loop.py` | Planning agent tools, model loop and answer checks |
+| `evals/` | Agent accuracy test |
 | `frontend/src/` | Planner web interface |
 | `notebooks/trend_analysis.ipynb` | Five 100-week historical analyses |
 
@@ -88,10 +90,10 @@ The benchmark compares supplied assignments, the rule engine, and the rolling op
 - **Delay simulation (`engine/risk.py`):** Perturbs planned manufacturing and transit lead times using triangular variation (20,000 draws/factory, seed `7`, default bounds −25% / +50% of published range width) to estimate on-time probability and probability-weighted sales value at risk.
 - **Disruption drill (`engine/drill.py`):** Replays both the rule engine and rolling optimizer over a chosen inclusive factory-closure period, reducing weekly capacity by one fifth per closed weekday. Session state persists across in-app navigation during a run.
 
-## 8. Plain-English Assistant and System Boundaries
+## 8. Planning Agent and System Boundaries
 
-Familiar delay phrasing is parsed locally in the browser without external calls. Broader natural-language queries use the optional OpenAI Responses API (`POST /ask/interpret`) to produce a structured proposal for a production delay, customer hold, lot factory switch, closure drill, or analysis-page navigation.
+The optional agent (`POST /agent/ask`) uses the OpenAI Responses API to choose among 14 tools that read the plan or run a scenario. Tool results become numbered evidence. Numbers in the answer are compared with that evidence; a mismatch is sent back to the model once and then flagged in the app. `propose_change` validates and prepares one change but cannot save it: the web app calls the existing decision endpoints only after a planner approves. Questions, recent messages and tool results are sent to OpenAI with `store: false`. Accuracy results are in [evals/README.md](../evals/README.md).
 
-Customer names and lot IDs are resolved locally against the selected run. The model never computes plan numbers or saves decisions; every proposal requires explicit planner confirmation, and holds/switches retain a separate Apply step.
+Customer names and lot IDs are resolved locally against the selected run. The model never computes plan numbers or saves decisions; every proposal requires explicit planner approval.
 
 Key system boundaries: the model operates on synthetic planning data without observed delivery-date labels, inventory holding-cost curves, live ERP order transmission, or automated human exception resolution.

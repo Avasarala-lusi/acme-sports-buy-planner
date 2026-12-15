@@ -9,6 +9,7 @@ import threading
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 import pandas as pd
 import numpy as np
@@ -289,24 +290,30 @@ def lot_requisitions(run_id: str, lot_id: str):
     return _records(out)
 
 
-# ------------------------------------------------------------------ plain-English interpretation
-class AskQuestion(BaseModel):
+# ------------------------------------------------------------------ planning agent
+class AgentMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class AgentQuestion(BaseModel):
     run_id: str
-    question: str = Field(min_length=1, max_length=300)
+    question: str = Field(min_length=1, max_length=500)
+    history: list[AgentMessage] = Field(default_factory=list, max_length=20)
 
 
-@app.post("/ask/interpret")
-def interpret_planner_question(body: AskQuestion):
-    from api.plain_english import InterpretationError, interpret_question
+@app.post("/agent/ask")
+def ask_agent(body: AgentQuestion):
+    """Answer a planning question with evidence. It can prepare a change, but only a person can save one."""
+    from agent.loop import AgentError, run_agent
+    from agent.tools import Toolbox
     _check_run(body.run_id)
     if not body.question.strip():
         raise HTTPException(422, "Enter a question.")
-    p = automatic_planner()
-    factories = [{"factory_id": factory, "country": str(row["country"])}
-                 for factory, row in p.factories.iterrows()]
     try:
-        return interpret_question(body.question.strip(), factories)
-    except InterpretationError as exc:
+        return run_agent(body.question.strip(), body.run_id, Toolbox(planner(), automatic_planner()),
+                         [m.model_dump() for m in body.history])
+    except AgentError as exc:
         raise HTTPException(503, str(exc)) from None
 
 

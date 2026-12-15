@@ -2,7 +2,7 @@
 
 Acme Sports sells footwear and apparel but owns no factories. Every week it must decide which purchase requests to buy, when, in what quantity, and at which of six contract factories, with lead times of two to four months. Firm demand is higher than total factory capacity in 59 of 131 delivery weeks, so not everything can be bought on time.
 
-This project is a planning engine and web app that makes those decisions and explains each one. It applies the client's six buying rules, never overloads a factory automatically, and sends purchases that don't fit to a human planner. All planning data is synthetic.
+This project is a planning engine, web app and AI agent that makes those decisions and explains each one. It applies the client's six buying rules, never overloads a factory automatically, and sends purchases that don't fit to a human planner. All planning data is synthetic.
 
 ![Buy plan page showing lots to buy, units, production cost and on-time share for one buying run](docs/images/buy-plan.png)
 
@@ -16,11 +16,16 @@ This project is a planning engine and web app that makes those decisions and exp
 | Demand forecast error (WAPE) on the final held-out period | 22.5%, the lowest of eight methods compared |
 | Eligible units planned on time | 38.8% with the rule engine, 44.3% with the optimizer |
 | Production cost per unit bought | $89.55 with the rule engine, $86.44 with the optimizer |
+| AI agent answers correct, on weeks not used for tuning | 152 of 153, at 1.8 s and about $0.0001 each ([how it was tested](evals/README.md)) |
 | Automated tests | 197 |
 
 The optimizer's gain has a price: it buys 12% more units, raises total production spending from $580.5M to $628.2M, and places 59% of units at backup factories, up from 11.5%. On the two later seasons that were not used to tune it, on-time units rose from 33.6% to 36.6%. It is a read-only comparison and does not change the plan. The [project handbook](docs/handbook/Acme_Sports_Buy_Planner_Handbook.pdf) covers the method and limitations.
 
 ## A closer look
+
+**Ask the plan a question.** The agent picks from 14 planning tools, so the engine calculates the numbers and the model explains them. Each claim links to the result behind it. It can prepare a change, but only a planner can approve and save it.
+
+![Planning assistant explaining why a lot moved to Indonesia and what would happen if that factory closed, with two pieces of evidence](docs/images/planning-agent.png)
 
 **Every purchase comes with its reasons.** Here the primary factory would have passed the 85% threshold, so the engine moved the lot to a certified backup and warned that it would arrive one day late.
 
@@ -30,7 +35,7 @@ The optimizer's gain has a price: it buys 12% more units, raises total productio
 
 ![Line chart of weekly load for six factories, all at or below the 100% limit](docs/images/capacity.png)
 
-**Built with:** Python, pandas, FastAPI, XGBoost, React and TypeScript.
+**Built with:** Python, pandas, FastAPI, XGBoost, OpenAI Responses API, React and TypeScript.
 
 ## Capabilities
 
@@ -45,7 +50,7 @@ The optimizer's gain has a price: it buys 12% more units, raises total productio
   - **Cost vs service & Benchmark:** Read-only chronological rolling optimizer that fixes priority admissions before trading production cost against planned on-time service across all certified factories, evaluated on out-of-sample seasons.
   - **Delay simulation:** Monte Carlo lead-time variation simulation (20,000 draws per factory, adjustable early/late range shares) for automatic purchases.
   - **Disruption drill:** Compares the rule engine and rolling optimizer across a historical factory closure (each closed weekday removes one fifth of that week's capacity).
-- **Plain-English assistant:** Floating assistant for preparing delay, hold, factory switch, and closure scenarios or navigating to analysis pages, with mandatory planner confirmation before running previews.
+- **Planning agent (`agent/`):** Answers questions about the plan, runs what-if scenarios and prepares changes using 14 tools over the engine. Numbers in an answer are checked against the tool results, sent back once for correction if they do not match, and flagged in the app if they still do not.
 - **Trend notebook (`notebooks/trend_analysis.ipynb`):** Five 100-week analyses covering seasonal demand, factory utilization and backup triggers, pull-forward opportunities, forecast vs. confirmed-order coverage, and sales value by market and credit rating.
 
 ## Documentation
@@ -111,7 +116,6 @@ From the repository root with the virtual environment activated:
 ```bash
 python scripts/reproduce_plan.py
 python -m pytest
-node frontend/tests/delayQuestion.test.mjs
 ```
 
 `scripts/reproduce_plan.py` verifies the inputs, rebuilds all 100 runs in a fresh temporary cache (ignoring `outputs/overrides.json`), and writes deliverables to `outputs/reproduction/`:
@@ -161,17 +165,15 @@ Open **http://localhost:8000/ui** (or check **http://localhost:8000/health**). F
 - The API caches the automatic plan in `outputs/`. Optimizer and benchmark replays evaluate five weights and can take 15–25 minutes on a cold cache; completed weights are cached automatically.
 - Delay simulations use 20,000 draws per factory with seed `7`; tree forecast models use `random_state=0`.
 
-## Plain-English assistant configuration (optional)
+## Planning agent configuration (optional)
 
-No API key is required for the core planning engine, forecasts, simulations, or familiar delay phrases (e.g., *"What if Vietnam is two weeks late?"*), which are parsed locally.
-
-To enable broader natural-language interpretation (customer holds, factory switches, closure drills, and page navigation) via OpenAI's Responses API:
+The planning engine, forecasts and simulations work without an API key. The agent needs an OpenAI key:
 
 1. Copy `.env.example` to `.env` in the repository root.
 2. Set `OPENAI_API_KEY`, `OPENAI_MODEL`, and optionally `OPENAI_PROJECT_ID`.
 3. Restart the API server.
 
-Only the typed question, interpretation instructions, and factory IDs/countries are sent to OpenAI; planning tables and sales values remain local. Every interpreted action requires explicit planner confirmation before running. Run mocked assistant tests with `pytest -q tests/test_plain_english.py`.
+The question, recent messages and the plan results needed to answer it (such as lots, customers and costs) are sent to OpenAI, with response storage turned off. The data in this repository is synthetic; review this before using real data. Run the mocked tests with `pytest -q tests/test_agent.py`, and see [evals/README.md](evals/README.md) for the paid accuracy test.
 
 ## Troubleshooting
 
@@ -191,7 +193,9 @@ Only the typed question, interpretation instructions, and factory IDs/countries 
 | `config/` | `thresholds.yaml`: business rules, thresholds, and feature settings |
 | `engine/` | Data loader, rule cascade, capacity ledger, planner, accounting, metrics, pull-forward, forecast, optimizer, benchmark, risk, drill, and output writers |
 | `sim/` | What-if scenario simulations |
-| `api/` | FastAPI service and optional plain-English interpreter |
+| `agent/` | Planning agent: tools, model loop and answer checks |
+| `evals/` | 51-question accuracy test for the agent, with results |
+| `api/` | FastAPI service |
 | `frontend/` | React + TypeScript web application (see [frontend/README.md](frontend/README.md)) |
 | `notebooks/` | Five-part 100-week trend analysis notebook |
 | `scripts/` | CLI scripts for input verification, plan execution, and clean reproduction |
