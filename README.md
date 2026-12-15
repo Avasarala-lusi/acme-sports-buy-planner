@@ -1,6 +1,36 @@
 # Acme Sports Buy Planner
 
-A buy-planning engine and web application for turning weekly MRP purchase requisitions into feasible factory purchase plans: weekly draft visibility with semi-monthly (MID/EOM) purchase commitments across 100 MRP runs.
+Acme Sports sells footwear and apparel but owns no factories. Every week it must decide which purchase requests to buy, when, in what quantity, and at which of six contract factories, with lead times of two to four months. Firm demand is higher than total factory capacity in 59 of 131 delivery weeks, so not everything can be bought on time.
+
+This project is a planning engine and web app that makes those decisions and explains each one. It applies the client's six buying rules, never overloads a factory automatically, and sends purchases that don't fit to a human planner. All planning data is synthetic.
+
+![Buy plan page showing lots to buy, units, production cost and on-time share for one buying run](docs/images/buy-plan.png)
+
+## Results
+
+| Measure | Result |
+|---|---|
+| Purchase requests replayed | 25,141 (17.55M units) across 100 weekly runs |
+| Requests traced to exactly one outcome | 100% |
+| Factory-weeks pushed above 100% capacity by automatic purchases | 0 |
+| Demand forecast error (WAPE) on the final held-out period | 22.5%, the lowest of eight methods compared |
+| Eligible units planned on time | 38.8% with the rule engine, 44.3% with the optimizer |
+| Production cost per unit bought | $89.55 with the rule engine, $86.44 with the optimizer |
+| Automated tests | 197 |
+
+The optimizer's gain has a price: it buys 12% more units, raises total production spending from $580.5M to $628.2M, and places 59% of units at backup factories, up from 11.5%. On the two later seasons that were not used to tune it, on-time units rose from 33.6% to 36.6%. It is a read-only comparison and does not change the plan. The [project handbook](docs/handbook/Acme_Sports_Buy_Planner_Handbook.pdf) covers the method and limitations.
+
+## A closer look
+
+**Every purchase comes with its reasons.** Here the primary factory would have passed the 85% threshold, so the engine moved the lot to a certified backup and warned that it would arrive one day late.
+
+<img src="docs/images/purchase-explanation.png" alt="Explanation panel for one purchase, listing each rule applied, the factory choice and two lateness warnings" width="480">
+
+**Factory load stays within the limit.** Planned weekly load for all six factories, against the 85% backup threshold and the 100% ceiling.
+
+![Line chart of weekly load for six factories, all at or below the 100% limit](docs/images/capacity.png)
+
+**Built with:** Python, pandas, FastAPI, XGBoost, React and TypeScript.
 
 ## Capabilities
 
@@ -167,7 +197,8 @@ Only the typed question, interpretation instructions, and factory IDs/countries 
 | `scripts/` | CLI scripts for input verification, plan execution, and clean reproduction |
 | `tests/` | Automated unit, integration, and API test suite |
 | `docs/` | System, planner, policy, and validation documentation |
-| `data/raw/`, `outputs/` | Local inputs and generated artifacts (excluded from Git) |
+| `data/raw/` | Synthetic input CSVs (included in Git) |
+| `outputs/` | Generated artifacts (excluded from Git) |
 
 ## Team
 
