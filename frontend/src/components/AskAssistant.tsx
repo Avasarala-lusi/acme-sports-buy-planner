@@ -38,7 +38,7 @@ export function AskAssistant() {
           <X size={20} />
         </button>
       </header>
-      <div className="overflow-y-auto p-4 sm:p-5"><Ask embedded /></div>
+      <div className="overflow-y-auto p-4 sm:p-5"><Ask /></div>
     </section>}
     <button ref={trigger} aria-label="Ask in plain English" aria-expanded={open}
       aria-controls={visited ? "ask-assistant" : undefined}

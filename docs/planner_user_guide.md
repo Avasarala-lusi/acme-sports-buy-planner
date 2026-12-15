@@ -2,6 +2,20 @@
 
 Start the application using the commands in the [root README](../README.md). For business rule details see [rules and decisions](rules_and_decisions.md); for architecture and limits see [technical documentation](technical_documentation.md).
 
+## Finding Your Way Around
+
+The sidebar has five sections. Tabs at the top of a section switch between its tools.
+
+| Section | Tabs |
+|---|---|
+| Plan | Buy plan, Export |
+| Scenarios | Test a change, Delay simulation, Disruption drill |
+| Capacity | Factory load, Pull-forward, Network |
+| Forecast | (single page) |
+| Optimizer | Cost vs service, Benchmark, Plan coverage |
+
+**Data & checks** sits at the bottom of the sidebar. Press `⌘K` or `Ctrl+K` to jump to any tool, week, or lot.
+
 ## 1. Selecting an MRP Run
 
 Use the run selector in the top bar to pick a weekly MRP run. Each run plans strictly using requisitions received up to that point, combined with earlier committed purchases and open exceptions.
@@ -34,7 +48,7 @@ Select any lot to open the detail drawer:
 | Delay | Defers selected demand for one buying window so it re-enters later |
 | Revert | Removes the override and replays remaining decisions |
 
-## 3. Testing Scenarios (`Test a change`)
+## 3. Testing Scenarios (`Scenarios` → `Test a change`)
 
 All scenarios run on a copy of the selected run. In a buying run, holds and factory switches offer a separate **Apply** control to save the change.
 
@@ -46,7 +60,7 @@ Saved changes persist in `outputs/overrides.json` and replay into later runs. Us
 
 ## 4. Capacity, Pull-Forward, and Network Views
 
-- **Capacity:** Shows weekly committed factory utilization from the rolling ledger against the 85% routing threshold and 100% hard ceiling.
+- **Factory load:** Shows weekly committed factory utilization from the rolling ledger against the 85% routing threshold and 100% hard ceiling.
 - **Pull-forward:** Projects load across the next four buying windows and proposes moving eligible known demand out of overloaded windows onto earlier windows with spare headroom, verifying MOQ, MPQ, certification, and timing on a shared trial ledger. Accepting a move schedules it for the target buying run.
 - **Network:** Interactive globe and table summarizing factory-to-market routes for the selected run.
 

@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Activity, BarChart3, Gauge, SlidersHorizontal, Trophy, TrendingUp, CalendarClock, Globe2, ChevronLeft, ChevronRight, ClipboardCheck, Download, FlaskConical, Layers, ListChecks,
-  Monitor, Moon, RotateCcw, Search, ShoppingCart, Sun,
-} from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, Monitor, Moon, RotateCcw, Search, ShoppingCart, Sun } from "lucide-react";
 import { api } from "../api/client";
+import { sections, type Section } from "../lib/pages";
 import { useRun } from "../lib/run";
 import { useTheme, type ThemeChoice } from "../lib/theme";
 import { date, shortDate } from "../lib/format";
@@ -13,46 +11,29 @@ import { AskAssistant } from "./AskAssistant";
 import { CommandPalette } from "./CommandPalette";
 import { cx } from "./ui";
 
-const nav = [
-  { to: "/", label: "Buy plan", icon: ListChecks, end: true },
-  { to: "/what-if", label: "Test a change", icon: FlaskConical },
-  { to: "/pull-forward", label: "Pull-forward", icon: Layers },
-  { to: "/capacity", label: "Capacity", icon: BarChart3 },
-  { to: "/forecast", label: "Forecast", icon: TrendingUp },
-  { to: "/network", label: "Network", icon: Globe2 },
-  { to: "/impact", label: "Plan coverage", icon: ListChecks },
-  { to: "/optimizer", label: "Cost vs service", icon: SlidersHorizontal },
-  { to: "/risk", label: "Delay simulation", icon: Gauge },
-  { to: "/drill", label: "Disruption drill", icon: Activity },
-  { to: "/benchmark", label: "Benchmark", icon: Trophy },
-  { to: "/export", label: "Export", icon: Download },
-  { to: "/checks", label: "Data & checks", icon: ClipboardCheck },
-];
-const pages = [...nav.map(({ to, label }) => ({ to, label })), { to: "/ask", label: "Ask in plain English" }];
-const hints: Record<string, string> = {
-  "/": "what to buy, from which factory, and why",
-  "/what-if": "test a hold, delay or factory switch on a copy",
-  "/pull-forward": "move demand out of overloaded windows",
-  "/capacity": "weekly factory load from our assignments",
-  "/network": "which factory ships where this week",
-  "/forecast": "demand that has not arrived yet, and the load it will bring",
-  "/impact": "planned on-time, late and unbought demand",
-  "/export": "fact_buy_plan_suggestions",
-  "/checks": "validation, settings and data findings",
-  "/optimizer": "compare cost-focused and service-focused rolling plans",
-  "/risk": "compare delivery estimates under adjustable delay assumptions",
-  "/drill": "close a factory and compare how the plans respond",
-  "/benchmark": "rules, optimiser and today's assignments, season by season",
-};
-const icons: Record<string, typeof ListChecks> = Object.fromEntries(nav.map((n) => [n.to, n.icon]));
-
-function NavItem({ to, label, icon: Icon, end }: { to: string; label: string; icon: typeof ListChecks; end?: boolean }) {
+function NavItem({ section, active }: { section: Section; active: boolean }) {
+  const Icon = section.icon;
   return (
-    <NavLink to={to} end={end}
-      className={({ isActive }) => cx("flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] transition",
-        isActive ? "bg-sidebar font-medium text-ink" : "text-muted hover:bg-sidebar/60 hover:text-ink")}>
-      {({ isActive }) => (<><Icon size={15} className={isActive ? "text-accent" : "text-faint"} /> {label}</>)}
-    </NavLink>
+    <Link to={section.tabs[0].to} aria-current={active ? "page" : undefined}
+      className={cx("flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition",
+        active ? "bg-sidebar font-medium text-ink" : "text-muted hover:bg-sidebar/60 hover:text-ink")}>
+      <Icon size={15} className={active ? "text-accent" : "text-faint"} /> {section.label}
+    </Link>
+  );
+}
+
+function SectionTabs({ section }: { section: Section }) {
+  if (section.tabs.length < 2) return null;
+  return (
+    <nav aria-label={`${section.label} pages`} className="scroll-thin relative z-10 flex shrink-0 gap-5 overflow-x-auto border-b border-line px-6 md:px-8">
+      {section.tabs.map((t) => (
+        <NavLink key={t.to} to={t.to} end={t.to === "/"}
+          className={({ isActive }) => cx("-mb-px shrink-0 border-b-2 py-2.5 text-[13px] transition",
+            isActive ? "border-accent font-medium text-ink" : "border-transparent text-muted hover:text-ink")}>
+          {t.label}
+        </NavLink>
+      ))}
+    </nav>
   );
 }
 
@@ -77,10 +58,9 @@ export function Layout() {
   const { runs, run, runId, setRunId } = useRun();
   const qc = useQueryClient();
   const { data: featureFlags } = useQuery({ queryKey: ["features"], queryFn: api.features, staleTime: Infinity });
-  const featureForPage: Record<string, keyof NonNullable<typeof featureFlags>> = {
-    "/optimizer": "optimizer", "/risk": "risk", "/drill": "drill", "/benchmark": "benchmark",
-  };
-  const visiblePage = (page: { to: string }) => !featureForPage[page.to] || !!featureFlags?.[featureForPage[page.to]];
+  const visible = sections
+    .map((section) => ({ ...section, tabs: section.tabs.filter((t) => !t.feature || !!featureFlags?.[t.feature]) }))
+    .filter((section) => section.tabs.length > 0);
   const location = useLocation();
   const [palette, setPalette] = useState(false);
   const { data: plan } = useQuery({ queryKey: ["plan", runId], queryFn: () => api.plan(runId) });
@@ -101,10 +81,10 @@ export function Layout() {
   const step = (d: number) => { const r = runs[idx + d]; if (r) setRunId(r.run_id); };
   const nextBuying = runs.slice(idx + 1).find((r) => r.is_buying_run);
   const purchaseRun = runs.find(r => r.run_id === plan?.buying_run_id) ?? run;
-  const current = pages.find((p) => (p.to === "/" ? location.pathname === "/" : location.pathname.startsWith(p.to)));
-  const page = current?.label ?? "";
-  const pageHint = current ? hints[current.to] : "";
-  const PageIcon = current ? icons[current.to] : undefined;
+  const section = visible.find((x) => x.tabs.some((t) => t.to === location.pathname));
+  const tab = section?.tabs.find((t) => t.to === location.pathname);
+  const PageIcon = section?.icon;
+  const palettePages = visible.flatMap((x) => x.tabs.map((t) => ({ to: t.to, label: x.tabs.length > 1 ? `${x.label} · ${t.label}` : t.label })));
 
   return (
     <div className="flex h-full">
@@ -128,15 +108,11 @@ export function Layout() {
           </button>
         </div>
 
-        <nav className="mt-3 flex-1 space-y-0.5 px-3">
-          <div className="px-2.5 pb-1 pt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">Plan</div>
-          {nav.slice(0, 2).map((n) => <NavItem key={n.to} {...n} />)}
-          <div className="px-2.5 pb-1 pt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">Capacity</div>
-          {nav.slice(2, 6).map((n) => <NavItem key={n.to} {...n} />)}
-          <div className="px-2.5 pb-1 pt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">Optimise</div>
-          {nav.slice(6, 11).filter(visiblePage).map((n) => <NavItem key={n.to} {...n} />)}
-          <div className="px-2.5 pb-1 pt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">Deliver</div>
-          {nav.slice(11).filter(visiblePage).map((n) => <NavItem key={n.to} {...n} />)}
+        <nav aria-label="Main" className="mt-4 flex flex-1 flex-col gap-0.5 px-3 pb-3">
+          {visible.filter((x) => !x.footer).map((x) => <NavItem key={x.label} section={x} active={x === section} />)}
+          <div className="mt-auto">
+            {visible.filter((x) => x.footer).map((x) => <NavItem key={x.label} section={x} active={x === section} />)}
+          </div>
         </nav>
 
         {plan && plan.manual_changes > 0 && (
@@ -182,8 +158,8 @@ export function Layout() {
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-canvas/85 px-6 backdrop-blur-xl">
           <div className="flex min-w-0 items-center gap-2 text-[13px]">
             {PageIcon && <PageIcon size={15} className="text-faint" />}
-            <span className="truncate font-medium">{page}</span>
-            <span className="hidden truncate text-faint lg:inline">· {pageHint}</span>
+            <span className="truncate font-medium">{section?.label}</span>
+            <span className="hidden truncate text-faint lg:inline">· {tab?.hint}</span>
           </div>
 
           <div className="ml-auto flex items-center gap-2">
@@ -214,6 +190,7 @@ export function Layout() {
           </div>
         </header>
 
+        {section && <SectionTabs section={section} />}
         <main className="scroll-thin relative flex-1 overflow-y-auto">
           <div className="page-glow pointer-events-none absolute inset-x-0 top-0 h-72" />
           <div key={location.pathname + runId} className="relative mx-auto max-w-[1440px] px-6 py-7 animate-fade-up md:px-8">
@@ -222,7 +199,7 @@ export function Layout() {
         </main>
       </div>
       <AskAssistant />
-      <CommandPalette open={palette} onClose={() => setPalette(false)} pages={pages.filter(visiblePage)} />
+      <CommandPalette open={palette} onClose={() => setPalette(false)} pages={palettePages} />
     </div>
   );
 }

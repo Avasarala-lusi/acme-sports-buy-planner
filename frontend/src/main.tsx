@@ -1,6 +1,6 @@
 import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
-import { HashRouter, Route, Routes } from "react-router-dom";
+import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
@@ -13,7 +13,6 @@ import { WhatIf } from "./pages/WhatIf";
 import { PullForward } from "./pages/PullForward";
 import { Export } from "./pages/Export";
 import { Checks } from "./pages/Checks";
-import { Ask } from "./pages/Ask";
 import { Impact } from "./pages/Impact";
 import { Risk } from "./pages/Risk";
 import { Drill, DrillProvider } from "./pages/Drill";
@@ -41,7 +40,6 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           <Routes>
             <Route element={<Layout />}>
               <Route index element={<BuyPlan />} />
-              <Route path="ask" element={<Ask />} />
               <Route path="what-if" element={<WhatIf />} />
               <Route path="pull-forward" element={<PullForward />} />
               <Route path="capacity" element={<Suspense fallback={<Loading />}><Capacity /></Suspense>} />
@@ -54,6 +52,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
               <Route path="benchmark" element={<Benchmark />} />
               <Route path="export" element={<Export />} />
               <Route path="checks" element={<Checks />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
         </HashRouter>

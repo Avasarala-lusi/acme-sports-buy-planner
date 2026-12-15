@@ -2,19 +2,19 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
-import { Button, Card, ErrorBox, Loading, PageHeader, fieldClass } from "../components/ui";
+import { Button, Card, ErrorBox, Loading, fieldClass } from "../components/ui";
 import { useRun } from "../lib/run";
 import { interpretDelay } from "../lib/delayQuestion";
 import { assistantPages, type AssistantProposal } from "../lib/assistant";
 import { DelayScenario, HoldScenario, SwapScenario } from "./WhatIf";
 import { useDrill } from "./Drill";
 
-export function Ask({ embedded = false }: { embedded?: boolean }) {
+export function Ask() {
   const { runId } = useRun();
-  return <AskForRun key={runId} runId={runId} embedded={embedded} />;
+  return <AskForRun key={runId} runId={runId} />;
 }
 
-function AskForRun({ runId, embedded }: { runId: string; embedded: boolean }) {
+function AskForRun({ runId }: { runId: string }) {
   const [question, setQuestion] = useState("");
   const [proposal, setProposal] = useState<AssistantProposal>();
   const [confirmed, setConfirmed] = useState<AssistantProposal>();
@@ -44,7 +44,7 @@ function AskForRun({ runId, embedded }: { runId: string; embedded: boolean }) {
         const exact = customers.filter(c => c.customer_id.toLowerCase() === term || c.name?.toLowerCase() === term);
         const matches = exact.length ? exact : customers.filter(c => `${c.customer_id} ${c.name ?? ""}`.toLowerCase().includes(term));
         if (matches.length !== 1) {
-          setMessage(matches.length ? `Several accounts match. Please use one customer ID: ${matches.slice(0, 6).map(c => c.customer_id).join(", ")}.` : "No matching customer in this run. Copy the customer ID from Test a change → Hold a customer."); return;
+          setMessage(matches.length ? `Several accounts match. Please use one customer ID: ${matches.slice(0, 6).map(c => c.customer_id).join(", ")}.` : "No matching customer in this run. Copy the customer ID from Scenarios → Test a change → Hold a customer."); return;
         }
         p.customer_id = matches[0].customer_id;
         p.customer = `${matches[0].name ?? "Customer"} (${matches[0].customer_id})`;
@@ -53,7 +53,7 @@ function AskForRun({ runId, embedded }: { runId: string; embedded: boolean }) {
         const lot = plan.data?.lots.find(l => l.lot_id === p.lot_id);
         if (!lot) { setMessage("That exact lot ID is not in the selected run. Copy the full lot ID from the buy plan."); return; }
         if (lot.assigned_factory === p.factory) { setMessage("This lot is already assigned to that factory."); return; }
-        if (!lot.certified_factories?.includes(p.factory)) { setMessage("That factory is not certified for this lot. Choose a certified factory in Test a change."); return; }
+        if (!lot.certified_factories?.includes(p.factory)) { setMessage("That factory is not certified for this lot. Choose a certified factory in Scenarios → Test a change."); return; }
       }
       if (p.intent === "open_page" && assistantPages[p.page]?.path !== p.path) {
         setMessage("That page is not available. Please choose an existing planning page."); return;
@@ -73,7 +73,7 @@ function AskForRun({ runId, embedded }: { runId: string; embedded: boolean }) {
       if (drill.run.isPending) { setMessage("A drill is already running. Wait for it to finish before preparing another."); return; }
       drill.setInputs({ ...drill.inputs, factory: proposal.factory, start: proposal.start, end: proposal.end });
       navigate("/drill");
-      setMessage("Closure dates are ready on Disruption drill. Close the assistant and select Run drill to start the historical comparison. Existing results stay visible until a new run completes.");
+      setMessage("Closure dates are ready on Scenarios → Disruption drill. Close the assistant and select Run drill to start the historical comparison. Existing results stay visible until a new run completes.");
     }
     setConfirmed(proposal);
   }
@@ -85,7 +85,6 @@ function AskForRun({ runId, embedded }: { runId: string; embedded: boolean }) {
     : proposal?.intent === "open_page" ? `Open ${assistantPages[proposal.page].title}. ${assistantPages[proposal.page].scope}. Results are shown on the page.` : "";
 
   return <>
-    {!embedded && <PageHeader eyebrow="Planning assistant" title="Ask in plain English" subtitle="Describe a scenario or ask to open an analysis. Review the details before continuing." />}
     <Card className="mb-5 space-y-4 p-5">
       <form onSubmit={e => { e.preventDefault(); void interpret(); }} className="space-y-3">
         <label className="flex flex-col gap-2 text-sm">Your question
